@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malaysia Data Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus+SC&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one full-screen strategy map on a night sea chart; brass-edged panels float over it.
+   Single committed theme (dark), so no light/dark switching. */
+:root{
+  color-scheme: dark;
+  --sea:#0b1826; --sea-2:#10243a; --fog:#1a2c40;
+  --panel:#111d2c; --panel-2:#18273a; --line:#2b3d53;
+  --ink:#e9eef4; --ink-2:#9fb0c3; --ink-3:#6f8298;
+  --brass:#d9b25f; --brass-dim:#8a733f;
+  --font-display:"Marcellus SC","Noto Sans SC",serif;
+  --font-body:"IBM Plex Sans","Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--sea);position:relative;color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.45;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.mapcv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.top{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px 0;pointer-events:none}
+.bar{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.brand{pointer-events:auto;background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--brass-dim);border-radius:8px;padding:6px 12px;min-width:0}
+.brand h1{font-family:var(--font-display);font-weight:400;font-size:18px;letter-spacing:.04em;margin:0;color:var(--brass);white-space:nowrap}
+.brand p{margin:0;color:var(--ink-2);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;gap:6px;pointer-events:auto;flex-shrink:0}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;color:var(--ink)}
+.btn:hover{border-color:var(--brass-dim)}
+.lenses{pointer-events:auto;display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.lenses::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;background:rgba(17,29,44,.92);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--ink-2);white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:#1a1405;font-weight:600}
+.legend{position:absolute;left:12px;bottom:12px;background:rgba(17,29,44,.94);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:min(290px,calc(100% - 90px));font-size:11px;color:var(--ink-2)}
+.legend b{display:block;color:var(--ink);font-weight:600;font-size:12px;margin-bottom:5px}
+.legend .row{display:flex;align-items:center;gap:6px;margin-top:2px;font-variant-numeric:tabular-nums}
+.sw{width:14px;height:10px;border-radius:2px;flex:0 0 auto}
+.legend .src{margin-top:5px;color:var(--ink-3)}
+.lugrid{display:grid;grid-template-columns:1fr;gap:0}
+.yield strong{font-size:15px}
+.strip{display:flex;gap:2px;height:10px}.strip span{flex:1;border-radius:2px}
+.ends{display:flex;justify-content:space-between;gap:12px;margin-top:3px;font-variant-numeric:tabular-nums}
+.nav{position:absolute;right:384px;bottom:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.nav .grp{display:flex;gap:6px}
+.nav .btn{padding:7px 9px;font-size:12px;background:rgba(17,29,44,.94)}
+.panel{position:absolute;right:12px;top:108px;bottom:12px;width:360px;background:var(--panel);border:1px solid var(--brass-dim);border-radius:10px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.panel header{padding:12px 14px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--panel-2),var(--panel));display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.panel h2{font-family:var(--font-display);font-weight:400;font-size:20px;margin:0;color:var(--brass);letter-spacing:.03em;text-wrap:balance}
+.panel .sub{color:var(--ink-2);font-size:12px;margin-top:2px}
+.panel .body{padding:12px 14px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.x{background:none;border:1px solid var(--line);border-radius:6px;width:30px;height:30px;flex:0 0 auto;font-size:16px;line-height:1;color:var(--ink-2)}
+.badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.badge{border:1px solid var(--brass-dim);color:var(--brass);border-radius:4px;padding:1px 6px;font-size:11px;letter-spacing:.02em}
+.yields{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.yield{background:var(--panel-2);border-radius:6px;padding:6px 4px;text-align:center}
+.yield i{display:block;width:10px;height:10px;border-radius:50%;margin:0 auto 4px}
+.yield strong{display:block;font-size:13px;font-variant-numeric:tabular-nums;font-weight:600}
+.yield span{font-size:10px;color:var(--ink-2)}
+h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0 0 6px;font-weight:600}
+.stack{display:flex;height:12px;gap:2px}
+.stack span{display:block;height:100%;border-radius:2px;min-width:1px}
+.keys{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:11px;color:var(--ink-2)}
+.keys span{display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.keys i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.cell{background:var(--panel);padding:7px 9px}
+.cell span{display:block;font-size:11px;color:var(--ink-2)}
+.cell strong{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.cell em{font-style:normal;font-size:10px;color:var(--ink-3);margin-left:4px}
+.list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.list li{display:flex;justify-content:space-between;gap:10px}
+.list li span:last-child{color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:11px;color:var(--ink-3);border-left:2px solid var(--brass-dim);padding-left:8px}
+.rank{display:flex;flex-direction:column;gap:2px}
+.rank button{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;background:none;border:0;border-radius:6px;padding:5px 6px;text-align:left;width:100%}
+.rank button:hover{background:var(--panel-2)}
+.rank .no{color:var(--ink-3);font-size:11px;font-variant-numeric:tabular-nums}
+.rank .nm{min-width:0}
+.rank .nm b{font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank .nm u{display:block;height:3px;border-radius:2px;margin-top:3px;text-decoration:none}
+.rank .v{font-variant-numeric:tabular-nums;color:var(--ink-2);font-size:12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tile{background:var(--panel-2);border-radius:6px;padding:8px 10px}
+.tile span{display:block;font-size:11px;color:var(--ink-2)}
+.tile strong{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.tip{position:absolute;pointer-events:none;background:#0a121c;border:1px solid var(--brass-dim);border-radius:6px;padding:5px 8px;font-size:12px;white-space:nowrap;display:none;z-index:5}
+.tip b{color:var(--brass);font-weight:600}
+.modal{position:absolute;inset:0;background:rgba(5,10,16,.7);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal.on{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--brass-dim);border-radius:10px;max-width:640px;width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+.sheet header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.sheet h2{font-family:var(--font-display);font-weight:400;margin:0;font-size:18px;color:var(--brass)}
+.sheet .body{padding:14px 16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.sheet table{width:100%;border-collapse:collapse;font-size:12px}
+.sheet td,.sheet th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.sheet th{color:var(--ink-3);font-weight:600;font-size:11px}
+.sheet ul{margin:0;padding-left:18px;font-size:13px;color:var(--ink-2);display:flex;flex-direction:column;gap:5px}
+.sheet a{color:var(--brass)}
+.load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--ink-2);background:var(--sea);z-index:20}
+@media (max-width:760px){
+  .panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:46%;border-radius:14px 14px 0 0;border-width:1px 0 0}
+  .panel.min{max-height:46px}
+  .panel.min .body{display:none}
+  .legend{bottom:auto;top:104px;left:12px;max-width:190px;min-width:150px;padding:6px 8px}
+  .legend b{margin-bottom:4px}
+  .legend .cv{color:var(--ink-3);font-weight:400}
+  .legend.fold .lugrid{display:none}
+  .legend.fold b{margin-bottom:0}
+  .lugrid .row{font-size:10px;margin-top:1px}
+  .legend .src{display:none}
+  .nav{bottom:auto;top:104px;right:12px}
+  .brand h1{font-size:16px}
+  .yields{grid-template-columns:repeat(5,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.app{position:absolute;inset:0;overflow:hidden}
+.app[hidden],.home[hidden]{display:none}
+.home{position:absolute;inset:0;overflow-y:auto;background:linear-gradient(180deg,#0b1826,#10243a)}
+.home .wrap{max-width:980px;margin:0 auto;padding:28px 20px 40px;display:flex;flex-direction:column;gap:22px}
+.home .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.home h1{font-family:var(--font-display);font-weight:400;font-size:clamp(26px,5vw,38px);letter-spacing:.04em;margin:0;color:var(--brass);text-wrap:balance}
+.home .lead{color:var(--ink-2);font-size:15px;max-width:62ch;margin:8px 0 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--brass-dim);border-radius:12px;overflow:hidden;text-align:left;padding:0;color:var(--ink)}
+.card:hover{border-color:var(--brass)}
+.card img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;border-bottom:1px solid var(--line)}
+.card .in{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.card .ttl{display:block;font-family:var(--font-display);font-weight:400;font-size:21px;margin:0;color:var(--brass);letter-spacing:.03em}
+.card .desc{display:block;margin:0;color:var(--ink-2);font-size:13px}
+.facts{display:flex;flex-wrap:wrap;gap:6px}
+.facts span{border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.card .goto{align-self:flex-start;margin-top:4px;background:var(--brass);color:#1a1405;border-radius:8px;padding:7px 14px;font-weight:600;font-size:13px}
+.home .foot{color:var(--ink-3);font-size:12px;border-top:1px solid var(--line);padding-top:14px;max-width:75ch}
+@media (max-width:760px){ .tools .btn{padding:7px 8px;font-size:12px} .brand p{display:none} }
+</style>
+</head>
+<body>
+<main class="home" id="home"><div class="wrap">
+  <div class="hd"><div><h1></h1><p class="lead"></p></div><button class="btn" id="h-lang" type="button"></button></div>
+  <div class="cards">
+    <button class="card" data-nav="malaysia" type="button"><img src="thumb-my.jpg" alt=""><span class="in"><span class="ttl"></span><span class="desc"></span><span class="facts"></span><span class="goto"></span></span></button>
+    <button class="card" data-nav="klang-valley" type="button"><img src="thumb-kl.jpg" alt=""><span class="in"><span class="ttl"></span><span class="desc"></span><span class="facts"></span><span class="goto"></span></span></button>
+  </div>
+  <p class="foot"></p>
+</div></main>
+<div class="app" id="app-my" hidden>
+<canvas class="mapcv" id="my-map" aria-label="Hex map of Malaysia"></canvas>
+<div class="top">
+  <div class="bar">
+    <div class="brand"><h1 id="my-t-title"></h1><p id="my-t-sub"></p></div>
+    <div class="tools">
+      <button class="btn" data-nav="home" type="button"></button>
+      <button class="btn" data-nav="klang-valley" type="button"></button>
+      <button class="btn" id="my-b-lang" type="button"></button>
+      <button class="btn" id="my-b-src" type="button"></button>
+    </div>
+  </div>
+  <div class="lenses" id="my-lenses" role="toolbar"></div>
+</div>
+<div class="legend" id="my-legend"></div>
+<div class="nav">
+  <div class="grp"><button class="btn" id="my-z-in" type="button" aria-label="Zoom in">+</button><button class="btn" id="my-z-out" type="button" aria-label="Zoom out">−</button></div>
+  <div class="grp"><button class="btn" data-go="west" type="button"></button><button class="btn" data-go="east" type="button"></button><button class="btn" data-go="all" type="button"></button></div>
+</div>
+<aside class="panel" id="my-panel"><header><div id="my-p-head"></div><button class="x" id="my-p-x" type="button" aria-label="Close">×</button></header><div class="body" id="my-p-body"></div></aside>
+<div class="tip" id="my-tip"></div>
+<div class="modal" id="my-modal"><div class="sheet"><header><h2 id="my-m-title"></h2><button class="x" id="my-m-x" type="button" aria-label="Close">×</button></header><div class="body" id="my-m-body"></div></div></div>
+<div class="load" id="my-load">Loading map data…</div>
+</div>
+<div class="app" id="app-kl" hidden>
+<canvas class="mapcv" id="kl-map" aria-label="Hex map of the Klang Valley"></canvas>
+<div class="top">
+  <div class="bar">
+    <div class="brand"><h1 id="kl-t-title"></h1><p id="kl-t-sub"></p></div>
+    <div class="tools">
+      <button class="btn" data-nav="home" type="button"></button>
+      <button class="btn" data-nav="malaysia" type="button"></button>
+      <button class="btn" id="kl-b-lang" type="button"></button>
+      <button class="btn" id="kl-b-src" type="button"></button>
+    </div>
+  </div>
+  <div class="lenses" id="kl-lenses" role="toolbar"></div>
+</div>
+<div class="legend" id="kl-legend"></div>
+<div class="nav">
+  <div class="grp"><button class="btn" id="kl-z-in" type="button" aria-label="Zoom in">+</button><button class="btn" id="kl-z-out" type="button" aria-label="Zoom out">−</button></div>
+  <div class="grp"><button class="btn" data-go="g1" type="button"></button><button class="btn" data-go="g2" type="button"></button></div><div class="grp"><button class="btn" data-go="g3" type="button"></button><button class="btn" data-go="g4" type="button"></button></div>
+</div>
+<aside class="panel" id="kl-panel"><header><div id="kl-p-head"></div><button class="x" id="kl-p-x" type="button" aria-label="Close">×</button></header><div class="body" id="kl-p-body"></div></aside>
+<div class="tip" id="kl-tip"></div>
+<div class="modal" id="kl-modal"><div class="sheet"><header><h2 id="kl-m-title"></h2><button class="x" id="kl-m-x" type="button" aria-label="Close">×</button></header><div class="body" id="kl-m-body"></div></div></div>
+<div class="load" id="kl-load">Loading map data…</div>
+</div>
+<script>
+"use strict";
+var SITE={apps:{},inst:{},lang:'zh',
+ navLabel:function(k){var zh=SITE.lang==='zh'; return k==='home'?(zh?'首页':'Home'):k==='malaysia'?(zh?'全马':'Malaysia'):(zh?'巴生谷':'Klang Valley')},
+ setLang:function(l){ SITE.lang=l; try{localStorage.setItem('myhex-lang',l)}catch(e){} for(var k in SITE.inst) SITE.inst[k].lang(l); SITE.home() },
+ home:function(){ var zh=SITE.lang==='zh', H=document.getElementById('home'); document.documentElement.lang=SITE.lang;
+  H.querySelector('h1').textContent=zh?'大马数据沙盘':'Malaysia Data Atlas';
+  H.querySelector('.lead').textContent=zh?'把马来西亚的公开数据铺在六边形地图上：人口、经济、收入、房价、治安、交通、用地，点任意一格就能看到当地的数字和出处。':'Malaysian public data laid on hex maps: population, economy, income, house prices, crime, transport and land use. Tap any hex for the local figures and where they come from.';
+  document.getElementById('h-lang').textContent=zh?'EN':'中文';
+  var c=H.querySelectorAll('.card');
+  c[0].querySelector('.ttl').textContent=zh?'全马':'Malaysia'; c[0].querySelector('.desc').textContent=zh?'全国 160 个县，从地形、降雨到 GDP、收入、房价、治安、港口。':'All 160 districts, from terrain and rainfall to GDP, income, house prices, crime and ports.';
+  c[0].querySelector('.facts').innerHTML=(zh?['160 县','2,605 格','每格约 12 公里','18 个透镜']:['160 districts','2,605 hexes','~12 km each','18 lenses']).map(function(x){return '<span>'+x+'</span>'}).join('');
+  c[1].querySelector('.ttl').textContent=zh?'巴生谷':'Klang Valley'; c[1].querySelector('.desc').textContent=zh?'吉隆坡、布城、八打灵、梳邦、巴生、KLIA：格子级的用地、人口、设施和轨道客流。':'Kuala Lumpur, Putrajaya, Petaling Jaya, Subang, Klang and KLIA: land use, residents, places and rail ridership per hex.';
+  c[1].querySelector('.facts').innerHTML=(zh?['5,287 格','每格约 900 米','53 个选区','203 个车站','15 个透镜']:['5,287 hexes','~900 m each','53 constituencies','203 stations','15 lenses']).map(function(x){return '<span>'+x+'</span>'}).join('');
+  H.querySelectorAll('.goto').forEach(function(b){b.textContent=zh?'打开地图':'Open map'});
+  H.querySelector('.foot').textContent=zh?'数据来源：马来西亚统计局与 data.gov.my、NAPIC、警方、教育部、Prasarana、KTMB、IMF PortWatch、WorldPop、ESA WorldCover、WorldClim、OpenStreetMap 贡献者等。每张地图右上角的“数据说明”列出了年份、口径和已知缺口。':'Sources include DOSM and data.gov.my, NAPIC, PDRM, MOE, Prasarana, KTMB, IMF PortWatch, WorldPop, ESA WorldCover, WorldClim and OpenStreetMap contributors. The Sources button on each map lists years, definitions and known gaps.' },
+ route:function(){ var h=(location.hash||'').replace('#',''), v=h==='malaysia'?'my':h==='klang-valley'?'kl':'home';
+  document.getElementById('home').hidden=v!=='home'; document.getElementById('app-my').hidden=v!=='my'; document.getElementById('app-kl').hidden=v!=='kl';
+  if(v!=='home'){ if(!SITE.inst[v]) SITE.inst[v]=SITE.apps[v](); SITE.inst[v].show() } }
+};
+try{var sl=localStorage.getItem('myhex-lang'); if(sl==='en'||sl==='zh') SITE.lang=sl;}catch(e){}
+SITE.apps['my']=function(){
+
+"use strict";
+var S3=Math.sqrt(3), DATA, R, D, HEX=[], HMAP=new Map(), FOG, EDGE={d:[],s:[],c:[]}, DE=[];
+var lang='zh', lens='terrain', sel=-1, view={k:1,x:0,y:0}, ROOT=document.getElementById('app-my'), cv=document.getElementById('my-map'), cx=cv.getContext('2d'), W=0,H=0,DPR=1, dirty=true;
+lang=SITE.lang;
+var $=function(id){return document.getElementById('my-'+id)};
+var CAT=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23'];
+var RAMP={
+  blue:['#0f3a70','#1757ac','#2370cd','#519ced','#9dc8f7','#dcecff'],
+  amber:['#4a2c0a','#7a4a0c','#a86a0c','#d28e05','#f0b93f','#fde6a8'],
+  rose:['#4a1230','#7b1d4d','#b02e6c','#e24d8b','#f08fb6','#fbd3e3'],
+  teal:['#083f38','#0b6558','#0b8a73','#3fc4a7','#8be0cd','#d2f5ec']
+};
+var ZH_STATE={'Johor':'柔佛','Kedah':'吉打','Kelantan':'吉兰丹','Melaka':'马六甲','Negeri Sembilan':'森美兰','Pahang':'彭亨','Pulau Pinang':'槟城','Perak':'霹雳','Perlis':'玻璃市','Selangor':'雪兰莪','Terengganu':'登嘉楼','Sabah':'沙巴','Sarawak':'砂拉越','W.P. Kuala Lumpur':'吉隆坡联邦直辖区','W.P. Labuan':'纳闽联邦直辖区','W.P. Putrajaya':'布城联邦直辖区'};
+var ZH_CROP={banana:'香蕉',brinjal:'茄子',cabbage:'包菜',cassava:'木薯',cempedak:'尖不辣',chinese_spinach:'苋菜',coconut:'椰子',coffee:'咖啡',cucumber:'黄瓜',dokong:'杜公',dragon_fruit:'火龙果',duku:'杜古',durian:'榴莲',ginger:'姜',guava:'番石榴',jackfruit:'菠萝蜜',kelulut_bee:'无刺蜂',ladys_finger:'羊角豆',langsat:'冷刹',lemon_grass:'香茅',lettuce:'生菜',long_bean:'长豆',mango:'芒果',mangosteen:'山竹',mustard:'芥菜',petai:'臭豆',pineapple:'黄梨',pomelo:'柚子',rambutan:'红毛丹',red_chilli:'红辣椒',sago:'硕莪',sweet_corn:'甜玉米',sweet_orange:'甜橙',sweet_potato:'番薯',tea:'茶',tomato:'番茄',water_spinach:'蕹菜',watermelon:'西瓜',yam:'芋头',yambean:'沙葛'};
+var ZH_FUEL={Gas:'天然气',Coal:'煤',Hydro:'水电',Oil:'燃油',Solar:'太阳能',Biomass:'生物质'};
+var FUELC={Gas:'#e76624',Coal:'#9aa3ad',Hydro:'#338ced',Oil:'#b06a3c',Solar:'#f0b93f',Biomass:'#0aac23'};
+var CITYFIX={'Kelang':'Klang','Malacca':'Melaka','Kota Baharu':'Kota Bharu'};
+var T={
+ zh:{title:'大马六边形沙盘',sub:function(){return '160 县 · '+DATA.meta.nHex.toLocaleString()+' 格 · 每格约 12 公里 · 真实公开数据'},lang:'EN',src:'数据说明',west:'西马',east:'东马',all:'全国',
+  overview:'马来西亚',overviewSub:'点任意一格查看该县数据',top:'排名前 10',bottom:'排名后 5',of:'在 160 县中排第',nodata:'无数据',
+  pop:'人口',gdp:'GDP',food:'农业',prod:'工业',comm:'服务业',sectors:'产业结构',people:'人口与民生',ethnic:'人口构成',crops:'主要作物（种植面积）',infra:'基础设施',
+  agri:'农业',mining:'采矿',manu:'制造',cons:'建筑',serv:'服务',industry:'工业',
+  eth:['马来人','其他土著','华人','印度人','其他公民','非公民'],
+  merged:'数据已并入新设县：',stateLvl:'州级数据',ha:'公顷',stations:'轨道站点',station_u:'个',airport:'机场',port:'港口',plant:'电厂',none:'该县在所用数据源中没有记录',
+  b:{commerce:'商业中心',industry:'工业区',farm:'农业区',mine:'矿业/油气',harbor:'港口',aero:'机场',power:'能源基地',transit:'轨道交通',peak:'高山'},
+  elev:'平均海拔',peak:'最高点',area:'面积',dens:'人口密度',growth:'2020–26 人口变化',age65:'65 岁以上',age14:'15 岁以下',incm:'家庭月收入中位数',inca:'家庭月收入均值',exp:'家庭月支出均值',pov:'绝对贫困率',gini:'基尼系数',u:'失业率',p:'劳动参与率',life:'预期寿命',births:'出生',deaths:'死亡',water:'自来水覆盖',gdppc:'人均 GDP',
+  yr:'年',persons:'人',years:'岁',bn:'亿',natl:['总人口','GDP（2020，2015年价）','县','六边形'],
+  calls:'船次',impexp:'占全国海运进口/出口',
+  housing:'住宅成交',hmed:'成交价中位数',hpsm:'每平方米中位数',hn:'成交宗数',hrat:'房价 ÷ 家庭年收入',hnone:'成交少于 30 宗，不显示',safety:'治安与气候',crate:'罪案率',cviol:'暴力罪案',cprop:'财产罪案',per100k:'每 10 万人',cnone:'该县没有对应的警区数据',rainf:'年降雨量',edu:'公立学校',nsch:'学校',ptr:'每位教师学生数',nstu:'学生',ntea:'教师',grp:'此数字为合并统计，范围还包括：',
+  srcTitle:'数据来源与口径'},
+ en:{title:'Malaysia Hex Atlas',sub:function(){return '160 districts · '+DATA.meta.nHex.toLocaleString()+' hexes · ~12 km each · real public data'},lang:'中文',src:'Sources',west:'Peninsula',east:'Borneo',all:'All',
+  overview:'Malaysia',overviewSub:'Tap any hex to open its district',top:'Top 10',bottom:'Bottom 5',of:'Rank among 160 districts: #',nodata:'No data',
+  pop:'Citizens',gdp:'GDP',food:'Farming',prod:'Industry',comm:'Services',sectors:'Economic structure',people:'People and living standards',ethnic:'Population mix',crops:'Main crops (planted area)',infra:'Infrastructure',
+  agri:'Agriculture',mining:'Mining',manu:'Manufacturing',cons:'Construction',serv:'Services',industry:'Industry',
+  eth:['Malay','Other Bumiputera','Chinese','Indian','Other citizens','Non-citizens'],
+  merged:'Includes newly created districts: ',stateLvl:'state-level figure',ha:'ha',stations:'Rail stations',station_u:'',airport:'Airport',port:'Port',plant:'Power plant',none:'Nothing recorded for this district in the sources used',
+  b:{commerce:'Commercial hub',industry:'Industrial zone',farm:'Farm belt',mine:'Mining / oil and gas',harbor:'Harbour',aero:'Aerodrome',power:'Power base',transit:'Rail transit',peak:'High peak'},
+  elev:'Mean elevation',peak:'Highest point',area:'Area',dens:'Density',growth:'Population change 2020–26',age65:'Aged 65+',age14:'Under 15',incm:'Median household income / month',inca:'Mean household income / month',exp:'Mean household spending / month',pov:'Absolute poverty',gini:'Gini coefficient',u:'Unemployment',p:'Labour participation',life:'Life expectancy',births:'Births',deaths:'Deaths',water:'Piped water access',gdppc:'GDP per capita',
+  yr:'',persons:'',years:'yrs',bn:'bn',natl:['Population','GDP (2020, 2015 prices)','Districts','Hexes'],
+  calls:'vessel calls',impexp:'share of national seaborne imports / exports',
+  housing:'Home sales',hmed:'Median sale price',hpsm:'Median per m²',hn:'Sales counted',hrat:'Price ÷ annual household income',hnone:'Fewer than 30 sales, not shown',safety:'Safety and climate',crate:'Crime rate',cviol:'Violent crime',cprop:'Property crime',per100k:'per 100k',cnone:'No police-district data maps to this district',rainf:'Annual rainfall',edu:'Government schools',nsch:'Schools',ptr:'Pupils per teacher',nstu:'Pupils',ntea:'Teachers',grp:'Combined figure that also covers: ',
+  srcTitle:'Sources and method'}
+};
+function t(k){return T[lang][k]}
+function num(v,dp){return v==null?'–':Number(v).toLocaleString('en-US',{maximumFractionDigits:dp||0,minimumFractionDigits:dp||0})}
+function rm(v){return 'RM '+num(v)}
+function gdpf(m){ if(m==null) return '–'; return lang==='zh'?'RM '+num(m/100,m<1000?1:0)+' 亿':'RM '+num(m/1000,m<10000?2:1)+' bn' }
+function popf(v){ if(lang==='zh') return v>=1e4?num(v/1e4,v>=1e6?0:1)+' 万':num(v); return v>=1e6?num(v/1e6,2)+' M':num(v/1e3,v>=1e5?0:1)+' k' }
+function sname(i){var s=DATA.states[i];return lang==='zh'?(ZH_STATE[s]||s):s}
+function cropn(k){return lang==='zh'?(ZH_CROP[k]||k):k.replace(/_/g,' ')}
+function ind(d){return d.sec?d.sec[1]+d.sec[2]+d.sec[3]:null}
+var LENS=[
+ {k:'terrain',zh:'地形',en:'Terrain',type:'terrain',src:'Mapzen/AWS Terrain Tiles'},
+ {k:'rain',zh:'降雨',en:'Rainfall',r:'blue',hex:function(h){return h.p},get:function(d){return d.rain},f:function(v){return num(v)+' mm'},y:'rain',src:'WorldClim 2.1'},
+ {k:'pop',zh:'人口',en:'Population',r:'blue',get:function(d){return d.pop},f:popf,y:'pop',src:'DOSM'},
+ {k:'dens',zh:'人口密度',en:'Density',r:'blue',get:function(d){return d.dens},f:function(v){return num(v,v<100?1:0)+(lang==='zh'?' 人/km²':' /km²')},y:'pop',src:'DOSM'},
+ {k:'growth',zh:'人口变化',en:'Pop. change',r:'blue',get:function(d){return d.growth},f:function(v){return (v>0?'+':'')+num(v,1)+'%'},y:'pop',src:'DOSM',yt:'2020–2026'},
+ {k:'gdp',zh:'GDP',en:'GDP',r:'amber',get:function(d){return d.gdp},f:gdpf,y:'gdp',src:'DOSM'},
+ {k:'gdppc',zh:'人均 GDP',en:'GDP per capita',r:'amber',get:function(d){return d.gdppc},f:rm,y:'gdp',src:'DOSM'},
+ {k:'sector',zh:'主导产业',en:'Lead sector',type:'cat',y:'gdp',src:'DOSM'},
+ {k:'inc',zh:'收入中位数',en:'Median income',r:'amber',get:function(d){return d.inc_med},f:rm,y:'hies',src:'DOSM HIES'},
+ {k:'house',zh:'房价中位数',en:'House price',r:'amber',get:function(d){return d.house},f:rm,y:'house',src:'NAPIC'},
+ {k:'pov',zh:'贫困率',en:'Poverty',r:'rose',get:function(d){return d.pov},f:function(v){return num(v,1)+'%'},y:'hies',src:'DOSM HIES'},
+ {k:'gini',zh:'基尼系数',en:'Gini',r:'rose',get:function(d){return d.gini},f:function(v){return num(v,3)},y:'hies',src:'DOSM HIES'},
+ {k:'u',zh:'失业率',en:'Unemployment',r:'rose',get:function(d){return d.u},f:function(v){return num(v,1)+'%'},y:'lfs',src:'DOSM LFS'},
+ {k:'crime',zh:'治安',en:'Crime rate',r:'rose',get:function(d){return d.crime},f:function(v){return num(v,0)+(lang==='zh'?' 宗/10万人':' per 100k')},y:'crime',src:'PDRM, DOSM'},
+ {k:'ptr',zh:'师生比',en:'Pupils per teacher',r:'teal',get:function(d){return d.ptr},f:function(v){return num(v,1)+(lang==='zh'?' 生/师':'')},y:'edu',src:'MOE'},
+ {k:'life',zh:'预期寿命',en:'Life expectancy',r:'teal',get:function(d){return d.life},f:function(v){return num(v,1)+(lang==='zh'?' 岁':' yrs')},y:'life',src:'DOSM'},
+ {k:'age65',zh:'老龄化',en:'Aged 65+',r:'teal',get:function(d){return d.age65},f:function(v){return num(v,1)+'%'},y:'pop',src:'DOSM'},
+ {k:'water',zh:'自来水',en:'Piped water',r:'teal',get:function(d){return d.water},f:function(v){return num(v,1)+'%'},y:'amen',src:'DOSM'}
+];
+function L(){return LENS.filter(function(l){return l.k===lens})[0]}
+function leadSector(d){ if(!d.sec||!d.gdp) return -1; var a=[d.sec[0],ind(d),d.sec[4]]; return a.indexOf(Math.max.apply(null,a)) }
+function breaks(l){ if(l._b) return l._b; var v=(l.hex?HEX.map(l.hex):D.map(l.get)).filter(function(x){return x!=null}).sort(function(a,b){return a-b}); var b=[]; for(var i=1;i<6;i++){b.push(v[Math.floor(v.length*i/6)])} l._b=b; l._min=v[0]; l._max=v[v.length-1]; return b }
+function cls(l,v){var b=breaks(l),i=0; while(i<5&&v>=b[i]) i++; return i}
+var TR=[[0,[63,125,78]],[100,[95,145,80]],[300,[138,161,85]],[600,[168,154,90]],[1000,[154,123,82]],[1600,[138,107,85]],[2500,[184,176,168]],[3600,[242,242,242]]];
+function terr(e){ for(var i=1;i<TR.length;i++){ if(e<=TR[i][0]){var a=TR[i-1],b=TR[i],f=(e-a[0])/(b[0]-a[0]); return 'rgb('+a[1].map(function(c,j){return Math.round(c+(b[1][j]-c)*f)}).join(',')+')'} } return 'rgb(242,242,242)'}
+function colorOf(h){ var l=L(), d=D[h.d];
+  if(l.type==='terrain') return terr(h.e);
+  if(l.type==='cat'){var s=leadSector(d); return s<0?'#3a4756':CAT[s]}
+  var v=l.hex?l.hex(h):l.get(d); return v==null?'#3a4756':RAMP[l.r][cls(l,v)];
+}
+function xy(q,r){return [S3*R*(q+r/2),1.5*R*r]}
+var CORN=[]; for(var i=0;i<6;i++){var a=(60*i-30)*Math.PI/180; CORN.push([Math.cos(a),Math.sin(a)])}
+var DIRS=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+function init(data){
+  DATA=data; R=data.meta.R; D=data.districts; D.forEach(function(d,i){d.i=i});
+  var h=data.hex; for(var i=0;i<h.length;i+=6){var p=xy(h[i],h[i+1]); var o={q:h[i],r:h[i+1],d:h[i+2],e:h[i+3],m:h[i+4],p:h[i+5],x:p[0],y:p[1]}; HEX.push(o); HMAP.set(h[i]+','+h[i+1],o)}
+  FOG=[]; for(i=0;i<data.fog.length;i+=2){FOG.push(xy(data.fog[i],data.fog[i+1]))}
+  D.forEach(function(){DE.push([])});
+  HEX.forEach(function(o){ for(var k=0;k<6;k++){ var n=HMAP.get((o.q+DIRS[k][0])+','+(o.r+DIRS[k][1])); var a=CORN[k],b=CORN[(k+1)%6]; var seg=[o.x+a[0]*R,o.y+a[1]*R,o.x+b[0]*R,o.y+b[1]*R];
+    if(!n){EDGE.c.push(seg); DE[o.d].push(seg)} else if(n.d!==o.d){ DE[o.d].push(seg); if(k<3){ (D[n.d].s!==D[o.d].s?EDGE.s:EDGE.d).push(seg) } } } });
+  build(); resize(); go(W<760?'west':'all'); $('load').style.display='none';
+}
+function build(){
+  document.documentElement.lang=lang;
+  $('t-title').textContent=t('title'); $('t-sub').textContent=t('sub')(); $('b-lang').textContent=t('lang'); $('b-src').textContent=t('src');
+  ROOT.querySelectorAll('[data-go]').forEach(function(b){b.textContent=t(b.dataset.go)});
+  ROOT.querySelectorAll('[data-nav]').forEach(function(b){b.textContent=SITE.navLabel(b.dataset.nav)});
+  var box=$('lenses'); box.innerHTML='';
+  LENS.forEach(function(l){var b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=l[lang]; b.setAttribute('aria-pressed',l.k===lens); b.onclick=function(){lens=l.k; build(); dirty=true}; box.appendChild(b)});
+  legend(); panel();
+}
+function yearOf(l){return l.yt||DATA.meta.years[l.y]||''}
+function legend(){ var l=L(), h='<b>'+l[lang]+(l.type==='terrain'?'':' · '+yearOf(l))+'</b>';
+  if(l.type==='terrain'){ [[0,'0–100 m'],[300,'100–600 m'],[1000,'600–1,600 m'],[2500,'1,600 m +']].forEach(function(r){h+='<div class="row"><span class="sw" style="background:'+terr(r[0])+'"></span>'+r[1]+'</div>'}) }
+  else if(l.type==='cat'){ [t('agri'),t('industry'),t('serv')].forEach(function(n,i){h+='<div class="row"><span class="sw" style="background:'+CAT[i]+'"></span>'+n+'</div>'}) }
+  else if(W<760){ breaks(l); h+='<div class="strip">'+RAMP[l.r].map(function(c){return '<span style="background:'+c+'"></span>'}).join('')+'</div><div class="ends"><span>'+l.f(l._min)+'</span><span>'+l.f(l._max)+'</span></div>' }
+  else { var b=breaks(l), e=[l._min].concat(b).concat([l._max]); for(var i=5;i>=0;i--){h+='<div class="row"><span class="sw" style="background:'+RAMP[l.r][i]+'"></span>'+l.f(e[i])+' – '+l.f(e[i+1])+'</div>'} }
+  h+='<div class="src">'+l.src+'</div>'; $('legend').innerHTML=h;
+}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function cell(lbl,val,tag){return '<div class="cell"><span>'+lbl+'</span><strong>'+val+'</strong>'+(tag?'<em>'+tag+'</em>':'')+'</div>'}
+function stack(vals,names,fmt){ var tot=vals.reduce(function(a,b){return a+b},0)||1, h='<div class="stack">', k='<div class="keys">';
+  vals.forEach(function(v,i){ if(v>0) h+='<span style="flex:'+(v/tot)+';background:'+CAT[i]+'" title="'+esc(names[i])+'"></span>'; k+='<span><i style="background:'+CAT[i]+'"></i>'+names[i]+' '+fmt(v,tot)+'</span>' });
+  return h+'</div>'+k+'</div>' }
+function panel(){ var P=$('panel'); P.classList.remove('min');
+  if(sel<0){ overview(); return }
+  var d=D[sel], Y=DATA.meta.years, h='';
+  $('p-head').innerHTML='<h2>'+esc(d.n)+'</h2><div class="sub">'+sname(d.s)+' · '+num(d.area)+' km² · '+d.hx+(lang==='zh'?' 格':' hexes')+'</div>'+(d.badges.length?'<div class="badges">'+d.badges.map(function(b){return '<span class="badge">'+t('b')[b]+'</span>'}).join('')+'</div>':'');
+  var l=L(); if(l.get){ var v=l.get(d); if(v!=null){ var rk=D.filter(function(x){var w=l.get(x);return w!=null&&w>v}).length+1; h+='<div class="note">'+l[lang]+' '+l.f(v)+' · '+t('of')+(lang==='zh'?' '+rk+' 位':rk)+'</div>' } }
+  h+='<div class="yields">'+[[t('pop'),popf(d.pop),'#dcecff'],[t('gdp'),d.gdp!=null?gdpf(d.gdp):'–','#d9b25f'],[t('food'),d.sec?gdpf(d.sec[0]):'–',CAT[0]],[t('prod'),d.sec?gdpf(ind(d)):'–',CAT[1]],[t('comm'),d.sec?gdpf(d.sec[4]):'–',CAT[2]]].map(function(y){return '<div class="yield"><i style="background:'+y[2]+'"></i><strong>'+y[1].replace('RM ','')+'</strong><span>'+y[0]+'</span></div>'}).join('')+'</div>';
+  if(d.sec){ h+='<section><h3>'+t('sectors')+' · '+Y.gdp+'</h3>'+stack(d.sec,[t('agri'),t('mining'),t('manu'),t('cons'),t('serv')],function(v,tot){return num(v/tot*100,0)+'%'})+'</section>' }
+  else h+='<div class="note">GDP: '+t('nodata')+'</div>';
+  var st=function(f){return d[f]?t('stateLvl'):''};
+  h+='<section><h3>'+t('people')+'</h3><div class="grid">'+
+    cell(t('incm'),d.inc_med!=null?rm(d.inc_med):'–',Y.hies+(d.hiesState?' · '+t('stateLvl'):''))+cell(t('inca'),d.inc_mean!=null?rm(d.inc_mean):'–',Y.hies)+
+    cell(t('exp'),d.exp!=null?rm(d.exp):'–',Y.hies)+cell(t('gdppc'),d.gdppc!=null?rm(d.gdppc):'–',Y.gdp)+
+    cell(t('pov'),d.pov!=null?num(d.pov,1)+'%':'–',Y.hies)+cell(t('gini'),d.gini!=null?num(d.gini,3):'–',Y.hies)+
+    cell(t('u'),d.u!=null?num(d.u,1)+'%':'–',Y.lfs+(d.lfsState?' · '+t('stateLvl'):''))+cell(t('p'),d.p!=null?num(d.p,1)+'%':'–',Y.lfs)+
+    cell(t('life'),d.life!=null?num(d.life,1)+' '+t('years'):'–',Y.life)+cell(t('water'),d.water!=null?num(d.water,1)+'%':'–',Y.amen)+
+    cell(t('dens'),num(d.dens,d.dens<100?1:0)+' /km²',Y.pop)+cell(t('growth'),(d.growth>0?'+':'')+num(d.growth,1)+'%','')+
+    cell(t('age65'),num(d.age65,1)+'%',Y.pop)+cell(t('age14'),num(d.age14,1)+'%',Y.pop)+
+    cell(t('births'),num(d.births),'2025')+cell(t('deaths'),num(d.deaths),'2025')+
+    cell(t('elev'),num(d.elev)+' m','')+cell(t('peak'),'≈ '+num(d.peak)+' m','')+'</div></section>';
+  function grp(a){return a&&a.length?'<div class="note" style="margin-top:6px">'+t('grp')+a.join(', ')+'</div>':''}
+  h+='<section><h3>'+t('housing')+' · '+Y.house+'</h3>'+(d.house!=null?'<div class="grid">'+cell(t('hmed'),rm(d.house),'')+cell(t('hpsm'),d.psm!=null?rm(d.psm)+' /m²':'–','')+cell(t('hn'),num(d.house_n),'')+cell(t('hrat'),d.inc_med?num(d.house/(d.inc_med*12),1)+(lang==='zh'?' 年':' yrs'):'–','')+'</div>'+grp(d.houseG):'<div class="note">'+t('hnone')+'</div>')+'</section>';
+  h+='<section><h3>'+t('safety')+' · '+Y.crime+'</h3>'+(d.crime!=null?'<div class="grid">'+cell(t('crate'),num(d.crime,0),t('per100k'))+cell(t('cviol'),num(d.crime_v,0),t('per100k'))+cell(t('cprop'),num(d.crime_p,0),t('per100k'))+cell(t('rainf'),num(d.rain)+' mm',Y.rain)+'</div>'+grp(d.crimeG):'<div class="note">'+t('cnone')+'</div>')+'</section>';
+  h+='<section><h3>'+t('edu')+' · '+Y.edu+'</h3><div class="grid">'+cell(t('nsch'),d.schools!=null?num(d.schools):'–','')+cell(t('ptr'),d.ptr!=null?num(d.ptr,1):'–','')+cell(t('nstu'),d.students!=null?num(d.students):'–','')+cell(t('ntea'),d.teachers!=null?num(d.teachers):'–','')+'</div>'+grp(d.eduG)+'</section>';
+  h+='<section><h3>'+t('ethnic')+' · '+Y.pop+'</h3>'+stack(d.eth,t('eth'),function(v){return num(v,0)+'%'})+'</section>';
+  if(d.crops&&d.crops.length){ h+='<section><h3>'+t('crops')+' · '+Y.crops+'</h3><ul class="list">'+d.crops.map(function(c){return '<li><span>'+cropn(c[0])+'</span><span>'+num(c[1])+' '+t('ha')+'</span></li>'}).join('')+'</ul></section>' }
+  var inf=[]; d.air.forEach(function(a){inf.push([t('airport'),a])}); d.port.forEach(function(a){inf.push([t('port')+' · '+a[0],num(a[1])+' '+t('calls')+(a[4]||a[5]?' · '+t('impexp')+' '+num(a[4],1)+'% / '+num(a[5],1)+'%':'')])});
+  d.plants.forEach(function(p){inf.push([t('plant')+' · '+(lang==='zh'?(ZH_FUEL[p[2]]||p[2]):p[2]),p[0]+' · '+num(p[1])+' MW'])});
+  if(d.rail) inf.push([t('stations'),d.rail+(t('station_u')?' '+t('station_u'):'')]);
+  h+='<section><h3>'+t('infra')+'</h3>'+(inf.length?'<ul class="list">'+inf.map(function(r){return '<li><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></li>'}).join('')+'</ul>':'<div class="note">'+t('none')+'</div>')+'</section>';
+  if(d.merged.length) h+='<div class="note">'+t('merged')+d.merged.join(', ')+'</div>';
+  $('p-body').innerHTML=h; $('p-body').scrollTop=0;
+}
+function overview(){ var l=L(), Y=DATA.meta.years;
+  $('p-head').innerHTML='<h2>'+t('overview')+'</h2><div class="sub">'+t('overviewSub')+'</div>';
+  var pop=D.reduce(function(a,d){return a+d.pop},0), gdp=D.reduce(function(a,d){return a+(d.gdp||0)},0), n=t('natl');
+  var h='<div class="tiles"><div class="tile"><span>'+n[0]+' · '+Y.pop+'</span><strong>'+popf(pop)+'</strong></div><div class="tile"><span>'+n[1]+'</span><strong>'+gdpf(gdp)+'</strong></div><div class="tile"><span>'+n[2]+'</span><strong>160</strong></div><div class="tile"><span>'+n[3]+'</span><strong>'+num(DATA.meta.nHex)+'</strong></div></div>';
+  var rl=l.get?l:LENS[1], arr=D.filter(function(d){return rl.get(d)!=null}).sort(function(a,b){return rl.get(b)-rl.get(a)}), mx=rl.get(arr[0]), mn=Math.min(0,rl.get(arr[arr.length-1]));
+  function rows(list,off){return list.map(function(d,i){var v=rl.get(d);return '<button type="button" data-d="'+d.i+'"><span class="no">'+(off+i+1)+'</span><span class="nm"><b>'+esc(d.n)+' · '+sname(d.s)+'</b><u style="width:'+Math.max(2,(v-mn)/(mx-mn)*100)+'%;background:'+RAMP[rl.r][3]+'"></u></span><span class="v">'+rl.f(v)+'</span></button>'}).join('')}
+  h+='<section><h3>'+rl[lang]+' · '+t('top')+' · '+yearOf(rl)+'</h3><div class="rank">'+rows(arr.slice(0,10),0)+'</div></section>';
+  h+='<section><h3>'+rl[lang]+' · '+t('bottom')+'</h3><div class="rank">'+rows(arr.slice(-5),arr.length-5)+'</div></section>';
+  $('p-body').innerHTML=h;
+  $('p-body').querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){pick(+b.dataset.d,true)}});
+}
+function pick(i,fly){ sel=i; panel(); dirty=true; if(fly&&i>=0){var d=D[i]; var k=Math.max(view.k,Math.min(6,Math.min(W,H)/(Math.sqrt(d.area)*4))); view.k=k; view.x=W/2-d.cx*k; view.y=(W<760?H*0.3:H/2)-d.cy*k} }
+function go(where){ var b={west:[-1070,-340,-470,330],east:[70,-390,1160,370],all:[-1070,-390,1160,370]}[where]; var top=W<760?170:120, bot=W<760?H*0.46+10:30, right=W<760?0:384, pad=W<760?14:44, w=W-right-pad*2, h=H-top-bot;
+  var k=Math.min(w/(b[2]-b[0]),h/(b[3]-b[1])); view.k=k; view.x=pad+w/2-(b[0]+b[2])/2*k; view.y=top+h/2-(b[1]+b[3])/2*k; dirty=true }
+function resize(){ if(!cv.clientWidth) return; DPR=Math.min(window.devicePixelRatio||1,2); W=cv.clientWidth; H=cv.clientHeight; cv.width=W*DPR; cv.height=H*DPR; dirty=true; if(DATA) legend() }
+function hexPath(x,y,r){ cx.moveTo(x+CORN[0][0]*r,y+CORN[0][1]*r); for(var i=1;i<6;i++) cx.lineTo(x+CORN[i][0]*r,y+CORN[i][1]*r); cx.closePath() }
+function segs(list,color,w){ cx.beginPath(); for(var i=0;i<list.length;i++){var s=list[i]; cx.moveTo(s[0]*view.k+view.x,s[1]*view.k+view.y); cx.lineTo(s[2]*view.k+view.x,s[3]*view.k+view.y)} cx.strokeStyle=color; cx.lineWidth=w; cx.stroke() }
+function poly(list,color,w,dash,off){ cx.beginPath(); list.forEach(function(p){ for(var i=off;i<p.length;i+=2){var X=p[i]*view.k+view.x,Y=p[i+1]*view.k+view.y; if(i===off) cx.moveTo(X,Y); else cx.lineTo(X,Y)} }); cx.setLineDash(dash||[]); cx.strokeStyle=color; cx.lineWidth=w; cx.lineJoin='round'; cx.stroke(); cx.setLineDash([]) }
+function draw(){ if(!dirty||!DATA) return; dirty=false; var k=view.k, ox=view.x, oy=view.y, r=R*k;
+  cx.setTransform(DPR,0,0,DPR,0,0);
+  var g=cx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0b1826'); g.addColorStop(1,'#10243a'); cx.fillStyle=g; cx.fillRect(0,0,W,H);
+  cx.beginPath(); for(var i=0;i<FOG.length;i++){var X=FOG[i][0]*k+ox,Y=FOG[i][1]*k+oy; if(X<-r||X>W+r||Y<-r||Y>H+r) continue; hexPath(X,Y,r*0.94)} cx.fillStyle='#1a2c40'; cx.fill();
+  var groups={}; for(i=0;i<HEX.length;i++){var o=HEX[i]; X=o.x*k+ox; Y=o.y*k+oy; if(X<-r||X>W+r||Y<-r||Y>H+r) continue; var c=colorOf(o); (groups[c]||(groups[c]=[])).push(X,Y)}
+  for(var c in groups){ var a=groups[c]; cx.beginPath(); for(i=0;i<a.length;i+=2) hexPath(a[i],a[i+1],r*1.01); cx.fillStyle=c; cx.fill() }
+  if(r>9){ cx.beginPath(); for(i=0;i<HEX.length;i++){o=HEX[i]; X=o.x*k+ox; Y=o.y*k+oy; if(X<-r||X>W+r||Y<-r||Y>H+r) continue; hexPath(X,Y,r)} cx.strokeStyle='rgba(11,24,38,.22)'; cx.lineWidth=1; cx.stroke() }
+  if(lens==='terrain'){ poly(DATA.rivers,'rgba(96,170,230,.85)',Math.max(1,r*0.14),null,0) }
+  if(k>0.28){ poly(DATA.roads.filter(function(p){return p[0]===0}),'rgba(240,225,190,.35)',1,null,1); poly(DATA.roads.filter(function(p){return p[0]===1}),'rgba(240,225,190,.7)',1.4,null,1); poly(DATA.rails,'rgba(20,20,26,.8)',1.2,[4,3],0) }
+  segs(EDGE.d,'rgba(11,24,38,.55)',k>0.5?1:0.6); segs(EDGE.s,'#0b1826',k>0.5?2.4:1.5); segs(EDGE.s,'rgba(217,178,95,.75)',k>0.5?1:0.6); segs(EDGE.c,'rgba(6,14,24,.9)',1.2);
+  if(lens==='terrain'&&r>4){ cx.fillStyle='rgba(255,255,255,.85)'; cx.strokeStyle='rgba(40,30,20,.8)'; cx.lineWidth=1; HEX.forEach(function(o){ if(o.m>=2000){var X=o.x*k+ox,Y=o.y*k+oy,s=Math.min(r*0.55,9); cx.beginPath(); cx.moveTo(X,Y-s); cx.lineTo(X+s*0.9,Y+s*0.6); cx.lineTo(X-s*0.9,Y+s*0.6); cx.closePath(); cx.fill(); cx.stroke()} }) }
+  if(sel>=0){ segs(DE[sel],'#0b1826',5); segs(DE[sel],'#ffe9a8',2.5) }
+  if(k>1.6){ cx.fillStyle='#f5f7fa'; DATA.railpts.forEach(function(p){cx.beginPath(); cx.arc(p[0]*k+ox,p[1]*k+oy,1.8,0,7); cx.fill()}) }
+  if(k>0.45){ DATA.pts.forEach(function(p){ var X=p.x*k+ox,Y=p.y*k+oy; if(X<0||X>W||Y<0||Y>H) return; cx.lineWidth=1.5; cx.strokeStyle='#0b1826';
+    if(p.k==='plant'){ if(p.mw<200&&k<1.2) return; var s=Math.max(3,Math.min(8,Math.sqrt(p.mw)/6)); cx.beginPath(); cx.arc(X,Y,s,0,7); cx.fillStyle=FUELC[p.f]||'#ccc'; cx.fill(); cx.stroke() }
+    else if(p.k==='air'){ var s2=p.big?6:4.5; cx.beginPath(); cx.moveTo(X,Y-s2); cx.lineTo(X+s2,Y+s2*0.8); cx.lineTo(X,Y+s2*0.3); cx.lineTo(X-s2,Y+s2*0.8); cx.closePath(); cx.fillStyle='#ffffff'; cx.fill(); cx.stroke() }
+    else { var ps=Math.max(3.5,Math.min(11,Math.sqrt(p.calls||0)/9)); cx.beginPath(); cx.rect(X-ps,Y-ps,ps*2,ps*2); cx.fillStyle='#7fd3ff'; cx.fill(); cx.stroke(); if(k>0.9&&p.calls>=600){ cx.font='500 11px '+getComputedStyle(document.body).fontFamily; cx.textAlign='left'; cx.textBaseline='middle'; cx.lineWidth=3; cx.strokeStyle='rgba(10,18,28,.9)'; cx.strokeText(p.n,X+ps+4,Y); cx.fillStyle='#bfe6ff'; cx.fillText(p.n,X+ps+4,Y) } } }) }
+  // city banners
+  var cities=DATA.cities.slice().sort(function(a,b){return D[b.d].pop-D[a.d].pop}), boxes=[]; cx.font='600 12px '+getComputedStyle(document.body).fontFamily; cx.textBaseline='middle';
+  cities.forEach(function(c,idx){ if(k<0.3&&idx>7) return; if(k<0.6&&idx>18) return; var X=c.x*k+ox,Y=c.y*k+oy; if(X<-50||X>W+50||Y<0||Y>H+20) return;
+    var name=CITYFIX[c.n]||c.n, pv=popf(D[c.d].pop), w1=cx.measureText(name).width, w2=cx.measureText(pv).width, w=w1+w2+22, h=20, bx=X-w/2, by=Y-h-7;
+    for(var i=0;i<boxes.length;i++){var b=boxes[i]; if(bx<b[0]+b[2]+2&&bx+w+2>b[0]&&by<b[1]+b[3]+2&&by+h+2>b[1]) return}
+    boxes.push([bx,by,w,h]);
+    cx.beginPath(); cx.arc(X,Y,3.2,0,7); cx.fillStyle='#fff'; cx.fill(); cx.strokeStyle='#0b1826'; cx.lineWidth=1.5; cx.stroke();
+    cx.beginPath(); if(cx.roundRect) cx.roundRect(bx,by,w,h,4); else cx.rect(bx,by,w,h); cx.fillStyle='rgba(10,18,28,.92)'; cx.fill(); cx.strokeStyle='#8a733f'; cx.lineWidth=1; cx.stroke();
+    cx.fillStyle='#e9eef4'; cx.textAlign='left'; cx.fillText(name,bx+7,by+h/2+0.5); cx.fillStyle='#d9b25f'; cx.fillText(pv,bx+7+w1+8,by+h/2+0.5) });
+}
+function hit(px,py){ var x=(px-view.x)/view.k, y=(py-view.y)/view.k, r=y/(1.5*R), q=x/(S3*R)-r/2, s=-q-r, rq=Math.round(q), rr=Math.round(r), rs=Math.round(s), dq=Math.abs(rq-q), dr=Math.abs(rr-r), ds=Math.abs(rs-s);
+  if(dq>dr&&dq>ds) rq=-rr-rs; else if(dr>ds) rr=-rq-rs; return HMAP.get(rq+','+rr) }
+function zoomAt(px,py,f){ var k=Math.max(0.12,Math.min(14,view.k*f)); f=k/view.k; view.x=px-(px-view.x)*f; view.y=py-(py-view.y)*f; view.k=k; dirty=true }
+var ptrs=new Map(), moved=0, pinch=0;
+cv.addEventListener('pointerdown',function(e){ cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]); if(ptrs.size===1) moved=0; if(ptrs.size===2){var a=Array.from(ptrs.values()); pinch=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])} });
+cv.addEventListener('pointermove',function(e){ var p=ptrs.get(e.pointerId);
+  if(!p){ if(e.pointerType==='mouse') hover(e); return }
+  var dx=e.clientX-p[0], dy=e.clientY-p[1]; ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===1){ view.x+=dx; view.y+=dy; moved+=Math.abs(dx)+Math.abs(dy); dirty=true; $('tip').style.display='none' }
+  else if(ptrs.size===2){ var a=Array.from(ptrs.values()), d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]); if(pinch>0) zoomAt((a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2,d/pinch); pinch=d; moved=99 } });
+function up(e){ var had=ptrs.has(e.pointerId); ptrs.delete(e.pointerId); if(had&&ptrs.size===0&&moved<8&&e.type==='pointerup'){ var o=hit(e.clientX,e.clientY); pick(o?o.d:-1,false) } }
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',function(e){ e.preventDefault(); zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015)) },{passive:false});
+cv.addEventListener('pointerleave',function(){ $('tip').style.display='none' });
+function hover(e){ var o=hit(e.clientX,e.clientY), tp=$('tip'); if(!o){tp.style.display='none'; return} var d=D[o.d], l=L(), v=l.get?l.get(d):null;
+  if(l.hex) v=l.hex(o); tp.innerHTML='<b>'+esc(d.n)+'</b> · '+sname(d.s)+(l.get?'<br>'+l[lang]+' '+(v==null?t('nodata'):l.f(v)):'<br>'+num(o.e)+' m'); tp.style.display='block';
+  var x=e.clientX+14, y=e.clientY+14; if(x+tp.offsetWidth>W-8) x=e.clientX-tp.offsetWidth-10; tp.style.left=x+'px'; tp.style.top=y+'px' }
+$('z-in').onclick=function(){zoomAt(W/2,H/2,1.5)}; $('z-out').onclick=function(){zoomAt(W/2,H/2,1/1.5)};
+ROOT.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(b.dataset.go)}});
+$('p-x').onclick=function(){ if(sel>=0) pick(-1,false); else $('panel').classList.toggle('min') };
+$('b-lang').onclick=function(){ SITE.setLang(lang==='zh'?'en':'zh') };
+$('b-src').onclick=function(){ sources(); $('modal').classList.add('on') };
+$('m-x').onclick=function(){ $('modal').classList.remove('on') };
+$('modal').addEventListener('click',function(e){ if(e.target===this) this.classList.remove('on') });
+window.addEventListener('keydown',function(e){ if(ROOT.hidden) return; if(e.key==='Escape'){ $('modal').classList.remove('on'); if(sel>=0) pick(-1,false) } });
+window.addEventListener('resize',resize);
+function sources(){ var Y=DATA.meta.years, zh=lang==='zh', off=DATA.meta.offshore;
+  $('m-title').textContent=t('srcTitle');
+  var rows=[
+   [zh?'县界（160 县）':'District boundaries (160)','DOSM data-open (GitHub)','–'],
+   [zh?'人口、年龄、族群':'Population, age, ethnicity','DOSM · population_district',Y.pop],
+   [zh?'县级实际 GDP 与产业':'District real GDP by sector','DOSM · gdp_district_real_supply',Y.gdp],
+   [zh?'家庭收入、支出、贫困、基尼':'Household income, spending, poverty, Gini','DOSM · hies_district / hies_state',Y.hies],
+   [zh?'失业率、劳动参与率':'Unemployment, participation','DOSM · lfs_district / lfs_qtr_state',Y.lfs],
+   [zh?'预期寿命':'Life expectancy','DOSM · life_expectancy_district',Y.life],
+   [zh?'出生、死亡':'Births, deaths','JPN, DOSM · births/deaths_district_sex','2025'],
+   [zh?'自来水覆盖':'Piped water access','DOSM · hh_access_amenities',Y.amen],
+   [zh?'作物种植面积':'Crop planted area','MAFS, DOA · crops_district_area',Y.crops],
+   [zh?'住宅成交价':'Home sale prices','NAPIC open transaction data (Tableau Public)',Y.house],
+   [zh?'罪案':'Crime','PDRM, DOSM · crime_district',Y.crime],
+   [zh?'学校、学生、教师':'Schools, pupils, teachers','MOE · schools / enrolment / teachers_district',Y.edu],
+   [zh?'降雨':'Rainfall','WorldClim 2.1 (5 arc-min normals)',Y.rain],
+   [zh?'轨道站点':'Rail stations','Prasarana & KTMB GTFS (data.gov.my)','2026'],
+   [zh?'海拔':'Elevation','Mapzen Terrain Tiles on AWS (z8)','–'],
+   [zh?'机场':'Airports','OurAirports','2026'],
+   [zh?'电厂':'Power plants','WRI Global Power Plant Database v1.3','2021'],
+   [zh?'港口与船舶靠港':'Ports and vessel calls','IMF PortWatch ports database','–'],
+   [zh?'公路、铁路、河流、城市、邻国轮廓':'Roads, rail, rivers, cities, neighbours','Natural Earth 1:10m / 1:50m','–']];
+  var h='<table><tr><th>'+(zh?'内容':'Layer')+'</th><th>'+(zh?'来源':'Source')+'</th><th>'+(zh?'年份':'Year')+'</th></tr>'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td></tr>'}).join('')+'</table>';
+  var notes=zh?[
+   '网格：尖顶六边形，外接圆半径 7 公里（对边约 12 公里）。格子归属于中心点所在的县；布城和 Putatan 面积太小，各强制占 1 格。',
+   'GDP 是 2020 年数据（2015 年不变价），这是 DOSM 目前公布的最新县级 GDP，且 2020 年受疫情影响。人均 GDP 用 2020 年人口计算。',
+   '沙巴和砂拉越的海上油气产出（合计约 RM '+num((off.Sabah+off.Sarawak)/100)+' 亿）在官方数据里不属于任何县，没有画在地图上。布城没有县级 GDP。',
+   '砂拉越和沙巴 2021 年后新设的 6 个县（Siburan、Gedong、Sebuyau、Lingga、Pantu、Membakut）没有官方边界文件，人口、出生、死亡数已并入原属县（Serian、Simunjan、Sri Aman、Beaufort）。',
+   '玻璃市、吉隆坡、纳闽、布城是单县州，收入与就业指标用的是州级数字，面板里有标注。',
+   '颜色分级按 160 县的六分位数划分。主导产业把采矿、制造、建筑合并为“工业”。',
+   '县的标签（商业中心、工业区等）按固定规则生成：服务业占比 ≥65% 且 GDP ≥ RM 50 亿为商业中心；制造业 ≥35% 为工业区；农业 ≥30% 为农业区；采矿 ≥20% 为矿业/油气；装机 ≥500 MW 为能源基地；轨道站点 ≥10 个为轨道交通；最高点 ≥2,000 米为高山。',
+   '城市标签上的数字是该城市所在县的人口。',
+   '降雨是 1970–2000 年的多年平均年降雨量，按格显示（分辨率约 9 公里），不是近年实测。',
+   '房价来自 NAPIC 公开的住宅成交记录（'+Y.house+'，约 16 万宗），取成交价中位数。这是“卖出了什么”的中位数，各县成交的房型结构不同，不等于同类房屋的比价；近两年的记录因登记滞后还不完整。成交少于 30 宗的县不显示。砂拉越只公布到省（Bahagian），同一省内各县用同一个数字。',
+   '罪案是 2023 年警方指数罪案（暴力 + 财产），按警区统计。警区和行政县并不一一对应，我自己做了对照表：多个警区落在同一县的相加，一个警区跨多个县的合并计算并在面板里注明。全国合计与官方总数一致（52,444 宗），但个别县的归并是按公开资料判断的，可能有出入；8 个县没有对应警区。巴生谷的 Petaling、Gombak、Ulu Langat 因警区跨县而合并为一个数字。',
+   '学校数据来自教育部，只含政府学校的小学和中学。师生比按教育局（PPD）辖区统计，辖区跨县时合并计算并注明。',
+   '港口来自 IMF PortWatch：23 个陆上港口按坐标归入所在县，方块大小代表靠港船次，面板里列出该港占全国海运进出口的估算份额。这些数字是 PortWatch 用船舶 AIS 信号估算的，不是港务局公布的吞吐量。另有 '+DATA.meta.offTerm.n+' 个海上油码头（合计 '+num(DATA.meta.offTerm.calls)+' 船次）不属于任何县，没有画出。',
+   '已知缺口：电厂数据停在 2021 年；港口没有官方的标箱和吨位吞吐量。'
+  ]:[
+   'Grid: pointy-top hexagons with a 7 km circumradius (about 12 km across). A hex belongs to the district containing its centre; Putrajaya and Putatan are too small for that and are each given one hex.',
+   'GDP is for 2020 at constant 2015 prices, the latest district GDP that DOSM publishes, and 2020 was a pandemic year. GDP per capita uses 2020 population.',
+   'Offshore oil and gas output of Sabah and Sarawak (about RM '+num((off.Sabah+off.Sarawak)/1000,1)+' bn) is not assigned to any district in the official data and is not drawn. Putrajaya has no district GDP.',
+   'Six districts created after 2021 (Siburan, Gedong, Sebuyau, Lingga, Pantu, Membakut) have no official boundary file; their population, births and deaths are added to the districts they were carved from (Serian, Simunjan, Sri Aman, Beaufort).',
+   'Perlis, Kuala Lumpur, Labuan and Putrajaya are single-district territories, so income and labour figures there are state-level and marked as such.',
+   'Colour classes are sextiles across the 160 districts. Lead sector groups mining, manufacturing and construction as industry.',
+   'District tags follow fixed rules: services ≥65% of GDP and GDP ≥ RM 5 bn is a commercial hub; manufacturing ≥35% an industrial zone; agriculture ≥30% a farm belt; mining ≥20% mining / oil and gas; ≥500 MW installed a power base; ≥10 rail stations rail transit; a point ≥2,000 m a high peak.',
+   'The number on a city banner is the population of the district that city sits in.',
+   'Rainfall is the 1970–2000 mean annual total, shown per hex at about 9 km resolution. It is a climate normal, not recent measurement.',
+   'House prices come from NAPIC open residential sale records ('+Y.house+', about 160,000 sales) and show the median sale price. It is a median of what was sold, so differences in housing mix between districts are included; the last two years are incomplete because registration lags. Districts with fewer than 30 sales are blank. Sarawak is published by division only, so every district in a division shares one figure.',
+   'Crime is the 2023 police index crime count (violent plus property) by police district. Police districts do not match administrative districts, so the mapping is my own: several police districts inside one district are summed, and one that spans districts is computed for the combined area and marked. The mapped total equals the official national total (52,444), but some assignments rest on public descriptions and may be off; eight districts have no matching police district. Petaling, Gombak and Ulu Langat share one figure because police districts cross their borders.',
+   'School data is from the Ministry of Education and covers government primary and secondary schools only. Pupils per teacher follows education-office (PPD) areas, combined and marked where an office spans districts.',
+   'Ports come from IMF PortWatch: 23 onshore ports are placed in their district by coordinates, square size shows vessel calls, and the panel lists each port\'s estimated share of national seaborne imports and exports. These are PortWatch estimates built from ship AIS signals, not throughput published by port authorities. A further '+DATA.meta.offTerm.n+' offshore oil terminals ('+num(DATA.meta.offTerm.calls)+' calls in total) belong to no district and are not drawn.',
+   'Known gaps: power plants stop at 2021; ports have no official TEU or tonnage throughput.'];
+  h+='<ul>'+notes.map(function(n){return '<li>'+n+'</li>'}).join('')+'</ul>'; $('m-body').innerHTML=h;
+}
+function loop(){ draw(); requestAnimationFrame(loop) }
+fetch('data-my.json').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json() }).then(function(d){ init(d); loop() }).catch(function(e){ $('load').textContent='Map data failed to load ('+e.message+'). Reload the page to try again.' });
+
+  return {show:function(){ if(DATA){ if(lang!==SITE.lang){lang=SITE.lang; build()} resize(); dirty=true } }, lang:function(l){ lang=l; if(DATA){ build(); dirty=true } }};
+};
+SITE.apps['kl']=function(){
+
+"use strict";
+var S3=Math.sqrt(3), DATA, R, Z, DD, HEX=[], HMAP=new Map(), FOG, EDGE={z:[],d:[],c:[]}, ZE=[], HA=0;
+var lang='zh', lens='land', sel=null, view={k:1,x:0,y:0}, ROOT=document.getElementById('app-kl'), cv=document.getElementById('kl-map'), cx=cv.getContext('2d'), W=0,H=0,DPR=1, dirty=true;
+lang=SITE.lang;
+var $=function(id){return document.getElementById('kl-'+id)};
+var RAMP={blue:['#0f3a70','#1757ac','#2370cd','#519ced','#9dc8f7','#dcecff'],amber:['#4a2c0a','#7a4a0c','#a86a0c','#d28e05','#f0b93f','#fde6a8'],rose:['#4a1230','#7b1d4d','#b02e6c','#e24d8b','#f08fb6','#fbd3e3'],teal:['#083f38','#0b6558','#0b8a73','#3fc4a7','#8be0cd','#d2f5ec'],grey:['#2a3440','#3d4a59','#586779','#7d8ea1','#a9b7c6','#dbe3ec']};
+var LU={0:['#3a4756','未分类','Unclassified'],1:['#e3c567','住宅','Residential'],2:['#e0574f','商业','Commercial'],3:['#a06cd5','工业','Industrial'],4:['#2f7d4f','林地与种植园','Trees and plantation'],5:['#8fd16a','公园绿地','Parks and open green'],6:['#b6a24a','农地','Farmland'],7:['#3b8fd9','水域','Water'],8:['#8fa3b8','机场','Airport'],9:['#b99673','裸地与工地','Bare land and construction'],10:['#9aa3ad','建成区（功能未标注）','Built-up, use not mapped']};
+var LUO=[1,2,3,10,8,5,4,6,7,9];
+var ZH_D={'W.P. Kuala Lumpur':'吉隆坡','W.P. Putrajaya':'布城','Petaling':'Petaling 八打灵','Gombak':'Gombak 鹅唛','Ulu Langat':'Ulu Langat 乌鲁冷岳','Klang':'Klang 巴生','Sepang':'Sepang 雪邦'};
+var T={
+ zh:{title:'巴生谷六边形沙盘',sub:function(){return DATA.meta.nHex.toLocaleString()+' 格 · 每格约 900 米 · '+Z.length+' 个选区 · 真实公开数据'},lang:'EN',src:'数据说明',g1:'市中心',g2:'八打灵·梳邦',g3:'KLIA',g4:'全域',
+  overview:'巴生谷',overviewSub:'点任意一格查看这一格和所在选区的数据',top:'前 10',nodata:'无数据',
+  natl:['人口','六边形','轨道站点','Rapid 轨道日均进站'],hexT:'这一格',zoneT:'所在选区',distT:'所在县',
+  pop:'估算人口',dens:'人口密度',lu:'主要用地',elev:'平均海拔',built:'建成区占比',green:'树木与草地占比',near:'最近轨道站',bus:'巴士站',
+  poi:'设施',food:'餐饮',shop:'零售',edu:'学校',health:'医疗',office:'办公',hotel:'酒店',worship:'宗教场所',places:'这一格里的地标',stations:'这一格里的车站',daily:'日均进站',
+  zpop:'选区人口',incm:'家庭月收入中位数',inca:'家庭月收入均值',exp:'家庭月支出均值',pov:'绝对贫困率',gini:'基尼系数',u:'失业率',p:'劳动参与率',noncit:'非公民占比',
+  parl:'国会选区',dun:'州选区',whole:'选区指标覆盖整个选区，其中约 ',wholeb:'% 的人口在本图范围内。',
+  house:'住宅成交价中位数',psm:'每平方米',crime:'罪案率',per100k:'每 10 万人',ptr:'每位教师学生数',distNote:'县级数字，县内各格相同。',
+  mall:'商场',hospital:'医院',university:'大学',attraction:'景点',museum:'博物馆',km:'公里',persons:'人',rankZ:'选区排名',rankS:'车站日均进站 · 2026',srcTitle:'数据来源与口径'},
+ en:{title:'Klang Valley Hex Atlas',sub:function(){return DATA.meta.nHex.toLocaleString()+' hexes · ~900 m each · '+Z.length+' constituencies · real public data'},lang:'中文',src:'Sources',g1:'City centre',g2:'PJ · Subang',g3:'KLIA',g4:'All',
+  overview:'Klang Valley',overviewSub:'Tap any hex to see that hex and its constituency',top:'Top 10',nodata:'No data',
+  natl:['Population','Hexes','Rail stations','Rapid rail daily entries'],hexT:'This hex',zoneT:'Constituency',distT:'District',
+  pop:'Estimated residents',dens:'Density',lu:'Main land use',elev:'Mean elevation',built:'Built-up share',green:'Tree and grass share',near:'Nearest rail station',bus:'Bus stops',
+  poi:'Places',food:'Food',shop:'Retail',edu:'Schools',health:'Health',office:'Offices',hotel:'Hotels',worship:'Worship',places:'Landmarks in this hex',stations:'Stations in this hex',daily:'daily entries',
+  zpop:'Constituency population',incm:'Median household income / month',inca:'Mean household income / month',exp:'Mean household spending / month',pov:'Absolute poverty',gini:'Gini coefficient',u:'Unemployment',p:'Labour participation',noncit:'Non-citizen share',
+  parl:'Parliamentary seat',dun:'State seat',whole:'Constituency figures cover the whole seat; about ',wholeb:'% of its population lies inside this map.',
+  house:'Median home sale price',psm:'per m²',crime:'Crime rate',per100k:'per 100k',ptr:'Pupils per teacher',distNote:'District-level figures, identical for every hex in the district.',
+  mall:'Mall',hospital:'Hospital',university:'University',attraction:'Attraction',museum:'Museum',km:'km',persons:'',rankZ:'Constituency ranking',rankS:'Station daily entries · 2026',srcTitle:'Sources and method'}
+};
+function t(k){return T[lang][k]}
+function num(v,dp){return v==null?'–':Number(v).toLocaleString('en-US',{maximumFractionDigits:dp||0,minimumFractionDigits:dp||0})}
+function rm(v){return 'RM '+num(v)}
+function popf(v){ if(lang==='zh') return v>=1e4?num(v/1e4,v>=1e6?0:1)+' 万':num(v); return v>=1e6?num(v/1e6,2)+' M':(v>=1e4?num(v/1e3,0)+' k':num(v)) }
+function pct(v){return num(v,1)+'%'}
+function zname(z){return z.n.replace(/^[PN]\.\d+\s+/,'')}
+function dname(i){var d=DD[i].n; return lang==='zh'?(ZH_D[d]||d):d.replace('W.P. ','')}
+function poiN(h){return h.f+h.s+h.ed+h.he+h.of+h.ho}
+var LENS=[
+ {k:'land',zh:'用地',en:'Land use',type:'cat',src:'OpenStreetMap + ESA WorldCover'},
+ {k:'popd',zh:'人口密度',en:'Population',r:'blue',hex:function(h){return h.p/HA},b:[500,2000,5000,10000,20000],f:function(v){return num(v)+' /km²'},za:function(z){return z._pop/(z.hx*HA)},y:'pop',src:'WorldPop × DOSM'},
+ {k:'built',zh:'建成区',en:'Built-up',r:'grey',hex:function(h){return h.bu},b:[10,25,45,65,85],f:function(v){return num(v)+'%'},za:function(z){return z._bu},yt:'2021',src:'ESA WorldCover'},
+ {k:'green',zh:'绿量',en:'Greenery',r:'teal',hex:function(h){return h.gr},b:[10,25,45,65,85],f:function(v){return num(v)+'%'},za:function(z){return z._gr},yt:'2021',src:'ESA WorldCover'},
+ {k:'poi',zh:'设施密度',en:'Places',r:'amber',hex:poiN,b:[1,3,8,20,50],f:function(v){return num(v,v<10&&v%1?1:0)},za:function(z){return z._poi/z.hx},yt:'2026',src:'OpenStreetMap'},
+ {k:'food',zh:'餐饮',en:'Food',r:'amber',hex:function(h){return h.f},b:[1,2,5,10,25],f:function(v){return num(v,v<10&&v%1?1:0)},za:function(z){return z._food/z.hx},yt:'2026',src:'OpenStreetMap'},
+ {k:'rail',zh:'轨道可达',en:'Rail access',r:'teal',rev:true,hex:function(h){return h.dr/10},b:[0.5,1,2,4,8],f:function(v){return num(v,1)+' km'},za:function(z){return z._dr},yt:'2026',src:'Prasarana, KTMB GTFS'},
+ {k:'bus',zh:'巴士站',en:'Bus stops',r:'teal',hex:function(h){return h.bs},b:[1,2,4,7,11],f:function(v){return num(v,v<10&&v%1?1:0)},za:function(z){return z._bus/z.hx},yt:'2026',src:'Prasarana GTFS'},
+ {k:'inc',zh:'收入中位数',en:'Median income',r:'amber',get:function(z){return z.income_median},f:rm,y:'inc',src:'DOSM'},
+ {k:'exp',zh:'家庭支出',en:'Spending',r:'amber',get:function(z){return z.expenditure},f:rm,y:'inc',src:'DOSM'},
+ {k:'pov',zh:'贫困率',en:'Poverty',r:'rose',get:function(z){return z.poverty_absolute},f:pct,y:'inc',src:'DOSM'},
+ {k:'gini',zh:'基尼系数',en:'Gini',r:'rose',get:function(z){return z.gini},f:function(v){return num(v,3)},y:'inc',src:'DOSM'},
+ {k:'u',zh:'失业率',en:'Unemployment',r:'rose',get:function(z){return z.u_rate},f:pct,y:'lfs',src:'DOSM'},
+ {k:'noncit',zh:'非公民占比',en:'Non-citizens',r:'blue',get:function(z){return z.noncit},f:pct,y:'pop',src:'DOSM'},
+ {k:'terrain',zh:'地形',en:'Terrain',type:'terrain',src:'Mapzen/AWS Terrain Tiles'}
+];
+function L(){return LENS.filter(function(l){return l.k===lens})[0]}
+function breaks(l){ if(l.b) return l.b; if(l._b) return l._b; var v=Z.map(l.get).filter(function(x){return x!=null}).sort(function(a,b){return a-b}); var b=[]; for(var i=1;i<6;i++) b.push(v[Math.floor(v.length*i/6)]); l._b=b; l._min=v[0]; l._max=v[v.length-1]; return b }
+function cls(l,v){var b=breaks(l),i=0; while(i<5&&v>=b[i]) i++; return l.rev?5-i:i}
+var TR=[[0,[63,125,78]],[40,[95,145,80]],[100,[138,161,85]],[250,[168,154,90]],[500,[154,123,82]],[800,[138,107,85]],[1100,[184,176,168]],[1400,[242,242,242]]];
+function terr(e){ for(var i=1;i<TR.length;i++){ if(e<=TR[i][0]){var a=TR[i-1],b=TR[i],f=(e-a[0])/(b[0]-a[0]); return 'rgb('+a[1].map(function(c,j){return Math.round(c+(b[1][j]-c)*f)}).join(',')+')'} } return 'rgb(242,242,242)'}
+function colorOf(h){ var l=L();
+  if(l.type==='terrain') return terr(h.e);
+  if(l.type==='cat') return LU[h.lu][0];
+  var v=l.hex?l.hex(h):l.get(Z[h.z]); return v==null?'#3a4756':RAMP[l.r][cls(l,v)];
+}
+function xy(q,r){return [S3*R*(q+r/2),1.5*R*r]}
+var CORN=[]; for(var i=0;i<6;i++){var a=(60*i-30)*Math.PI/180; CORN.push([Math.cos(a),Math.sin(a)])}
+var DIRS=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+function init(data){
+  DATA=data; R=data.meta.R; HA=1.5*S3*R*R; Z=data.zones; DD=data.districts; var n=data.meta.stride, h=data.hex;
+  Z.forEach(function(z,i){z.i=i; z._pop=0;z._poi=0;z._food=0;z._bus=0;z._bu=0;z._gr=0;z._dr=0; ZE.push([])});
+  for(var i=0;i<h.length;i+=n){var p=xy(h[i],h[i+1]); var o={q:h[i],r:h[i+1],z:h[i+2],p:h[i+3],e:h[i+4],lu:h[i+5],f:h[i+6],s:h[i+7],ed:h[i+8],he:h[i+9],of:h[i+10],ho:h[i+11],wo:h[i+12],bs:h[i+13],dr:h[i+14],bu:h[i+15],gr:h[i+16],x:p[0],y:p[1],i:HEX.length,pl:[],st:[]}; HEX.push(o); HMAP.set(o.q+','+o.r,o);
+    var z=Z[o.z]; z._pop+=o.p; z._poi+=poiN(o); z._food+=o.f; z._bus+=o.bs; z._bu+=o.bu/z.hx; z._gr+=o.gr/z.hx; z._dr+=o.dr/10/z.hx }
+  data.named.forEach(function(a){HEX[a[0]].pl.push([a[1],a[2]])});
+  data.stations.forEach(function(s){var o=hit0(s.x,s.y); if(o) o.st.push(s)});
+  FOG=[]; for(i=0;i<data.fog.length;i+=2) FOG.push(xy(data.fog[i],data.fog[i+1]));
+  HEX.forEach(function(o){ for(var k=0;k<6;k++){ var nb=HMAP.get((o.q+DIRS[k][0])+','+(o.r+DIRS[k][1])); var a=CORN[k],b=CORN[(k+1)%6]; var seg=[o.x+a[0]*R,o.y+a[1]*R,o.x+b[0]*R,o.y+b[1]*R];
+    if(!nb){EDGE.c.push(seg); ZE[o.z].push(seg)} else if(nb.z!==o.z){ ZE[o.z].push(seg); if(k<3){ (Z[nb.z].d!==Z[o.z].d?EDGE.d:EDGE.z).push(seg) } } } });
+  build(); resize(); go(W<760?'g1':'g4'); $('load').style.display='none';
+}
+function build(){
+  document.documentElement.lang=lang;
+  $('t-title').textContent=t('title'); $('t-sub').textContent=t('sub')(); $('b-lang').textContent=t('lang'); $('b-src').textContent=t('src');
+  ROOT.querySelectorAll('[data-go]').forEach(function(b){b.textContent=t(b.dataset.go)});
+  ROOT.querySelectorAll('[data-nav]').forEach(function(b){b.textContent=SITE.navLabel(b.dataset.nav)});
+  var box=$('lenses'); box.innerHTML='';
+  LENS.forEach(function(l){var b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=l[lang]; b.setAttribute('aria-pressed',l.k===lens); b.onclick=function(){lens=l.k; build(); dirty=true}; box.appendChild(b)});
+  legend(); panel();
+}
+function yearOf(l){return l.yt||DATA.meta.years[l.y]||''}
+function legend(){ var l=L(), h='<b>'+l[lang]+(yearOf(l)?' · '+yearOf(l):'')+'</b>';
+  if(l.type==='terrain'){ [[0,'0–40 m'],[100,'40–250 m'],[500,'250–800 m'],[1100,'800 m +']].forEach(function(r){h+='<div class="row"><span class="sw" style="background:'+terr(r[0])+'"></span>'+r[1]+'</div>'}) }
+  else if(l.type==='cat'){ if(W<760) h='<b>'+l[lang]+' <span class="cv">'+(lang==='zh'?'· 点开图例':'· tap for key')+'</span></b>'; h+='<div class="lugrid">'+LUO.map(function(c){return '<div class="row"><span class="sw" style="background:'+LU[c][0]+'"></span>'+LU[c][lang==='zh'?1:2]+'</div>'}).join('')+'</div>' }
+  else { var b=breaks(l), cols=RAMP[l.r].slice(); if(l.rev) cols.reverse();
+    if(W<760){ h+='<div class="strip">'+cols.map(function(c){return '<span style="background:'+c+'"></span>'}).join('')+'</div><div class="ends"><span>'+(l.b?'< '+l.f(b[0]):l.f(l._min))+'</span><span>'+(l.b?'≥ '+l.f(b[4]):l.f(l._max))+'</span></div>' }
+    else { var lab=[]; if(l.b){ lab.push('< '+l.f(b[0])); for(var i=0;i<4;i++) lab.push(l.f(b[i])+' – '+l.f(b[i+1])); lab.push('≥ '+l.f(b[4])) } else { var e=[l._min].concat(b).concat([l._max]); for(i=0;i<6;i++) lab.push(l.f(e[i])+' – '+l.f(e[i+1])) }
+      for(i=5;i>=0;i--) h+='<div class="row"><span class="sw" style="background:'+cols[i]+'"></span>'+lab[i]+'</div>' } }
+  h+='<div class="src">'+l.src+'</div>'; $('legend').innerHTML=h; $('legend').classList.toggle('fold',l.type==='cat'&&W<760);
+}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function cell(lbl,val,tag){return '<div class="cell"><span>'+lbl+'</span><strong>'+val+'</strong>'+(tag?'<em>'+tag+'</em>':'')+'</div>'}
+function nearest(o){var b=null,bd=1e9; DATA.stations.forEach(function(s){var d=Math.hypot(s.x-o.x,s.y-o.y); if(d<bd){bd=d;b=s}}); return [b,bd]}
+function panel(){ $('panel').classList.remove('min');
+  if(!sel){ overview(); return }
+  var o=sel, z=Z[o.z], d=DD[z.d], Y=DATA.meta.years, N=DATA.meta.nat, h='';
+  $('p-head').innerHTML='<h2>'+esc(zname(z))+'</h2><div class="sub">'+dname(z.d)+' · '+(z.kind==='parlimen'?t('parl'):t('dun'))+' '+z.n.split(' ')[0]+'</div>';
+  var ns=nearest(o);
+  h+='<section><h3>'+t('hexT')+'</h3><div class="grid">'+cell(t('pop'),num(o.p),Y.pop)+cell(t('dens'),num(o.p/HA)+' /km²','')+cell(t('lu'),LU[o.lu][lang==='zh'?1:2],'')+cell(t('elev'),num(o.e)+' m','')+cell(t('built'),num(o.bu)+'%','2021')+cell(t('green'),num(o.gr)+'%','2021')+cell(t('near'),esc(ns[0].n),num(ns[1],1)+' '+t('km'))+cell(t('bus'),num(o.bs),'')+'</div></section>';
+  h+='<section><h3>'+t('poi')+' · OpenStreetMap</h3><div class="yields">'+[[t('food'),o.f],[t('shop'),o.s],[t('edu'),o.ed],[t('health'),o.he],[t('office'),o.of]].map(function(y){return '<div class="yield"><strong>'+num(y[1])+'</strong><span>'+y[0]+'</span></div>'}).join('')+'</div></section>';
+  if(o.st.length) h+='<section><h3>'+t('stations')+'</h3><ul class="list">'+o.st.map(function(s){return '<li><span>'+esc(s.n)+' · '+esc(s.l.join(', '))+'</span><span>'+(s.v!=null?num(s.v)+' '+t('daily'):'–')+'</span></li>'}).join('')+'</ul></section>';
+  if(o.pl.length) h+='<section><h3>'+t('places')+'</h3><ul class="list">'+o.pl.slice(0,8).map(function(p){return '<li><span>'+esc(p[1])+'</span><span>'+t(p[0])+'</span></li>'}).join('')+'</ul></section>';
+  h+='<section><h3>'+t('zoneT')+' · '+esc(z.n)+'</h3><div class="grid">'+cell(t('zpop'),popf(z.pop),Y.pop)+cell(t('noncit'),z.noncit!=null?pct(z.noncit):'–',Y.pop)+cell(t('incm'),z.income_median!=null?rm(z.income_median):'–',Y.inc)+cell(t('inca'),z.income_mean!=null?rm(z.income_mean):'–',Y.inc)+cell(t('exp'),z.expenditure!=null?rm(z.expenditure):'–',Y.inc)+cell(t('pov'),z.poverty_absolute!=null?pct(z.poverty_absolute):'–',Y.inc)+cell(t('gini'),z.gini!=null?num(z.gini,3):'–',Y.inc)+cell(t('u'),z.u_rate!=null?pct(z.u_rate):'–',Y.lfs)+'</div>'+(z.share<0.97?'<div class="note" style="margin-top:6px">'+t('whole')+num(z.share*100)+t('wholeb')+'</div>':'')+'</section>';
+  h+='<section><h3>'+t('distT')+' · '+dname(z.d)+'</h3><div class="grid">'+cell(t('house'),d.house!=null?rm(d.house):'–',N.house)+cell(t('psm'),d.psm!=null?rm(d.psm):'–','')+cell(t('crime'),d.crime!=null?num(d.crime):'–',t('per100k')+' · '+N.crime)+cell(t('ptr'),d.ptr!=null?num(d.ptr,1):'–',N.edu)+'</div><div class="note" style="margin-top:6px">'+t('distNote')+(d.crimeG?' '+(lang==='zh'?'罪案率为合并统计，范围还包括：':'Crime is a combined figure that also covers: ')+d.crimeG.join(', '):'')+'</div></section>';
+  $('p-body').innerHTML=h; $('p-body').scrollTop=0;
+}
+function overview(){ var l=L();
+  $('p-head').innerHTML='<h2>'+t('overview')+'</h2><div class="sub">'+t('overviewSub')+'</div>';
+  var pop=HEX.reduce(function(a,o){return a+o.p},0), ride=DATA.stations.reduce(function(a,s){return a+(s.v||0)},0), n=t('natl');
+  var h='<div class="tiles"><div class="tile"><span>'+n[0]+' · '+DATA.meta.years.pop+'</span><strong>'+popf(pop)+'</strong></div><div class="tile"><span>'+n[1]+'</span><strong>'+num(HEX.length)+'</strong></div><div class="tile"><span>'+n[2]+'</span><strong>'+DATA.stations.length+'</strong></div><div class="tile"><span>'+n[3]+' · 2026</span><strong>'+popf(ride)+'</strong></div></div>';
+  if(lens==='rail'){ var st=DATA.stations.filter(function(s){return s.v!=null}).sort(function(a,b){return b.v-a.v}).slice(0,12), mx=st[0].v;
+    h+='<section><h3>'+t('rankS')+'</h3><div class="rank">'+st.map(function(s,i){return '<button type="button" data-s="'+DATA.stations.indexOf(s)+'"><span class="no">'+(i+1)+'</span><span class="nm"><b>'+esc(s.n)+'</b><u style="width:'+(s.v/mx*100)+'%;background:'+RAMP.teal[3]+'"></u></span><span class="v">'+num(s.v)+'</span></button>'}).join('')+'</div></section>' }
+  else { var g=l.get||l.za||LENS[1].za, rl=(l.get||l.za)?l:LENS[1], arr=Z.filter(function(z){return g(z)!=null&&z.share>0.5}).sort(function(a,b){return g(b)-g(a)}), mx2=g(arr[0]);
+    h+='<section><h3>'+rl[lang]+' · '+t('rankZ')+' · '+t('top')+'</h3><div class="rank">'+arr.slice(0,10).map(function(z,i){var v=g(z);return '<button type="button" data-z="'+z.i+'"><span class="no">'+(i+1)+'</span><span class="nm"><b>'+esc(zname(z))+' · '+dname(z.d)+'</b><u style="width:'+Math.max(2,v/mx2*100)+'%;background:'+RAMP[rl.r][3]+'"></u></span><span class="v">'+rl.f(v)+'</span></button>'}).join('')+'</div></section>' }
+  $('p-body').innerHTML=h;
+  $('p-body').querySelectorAll('[data-z]').forEach(function(b){b.onclick=function(){var z=Z[+b.dataset.z]; var o=hit0(z.cx,z.cy)||HEX.filter(function(x){return x.z===z.i})[0]; pick(o,true)}});
+  $('p-body').querySelectorAll('[data-s]').forEach(function(b){b.onclick=function(){var s=DATA.stations[+b.dataset.s]; pick(hit0(s.x,s.y),true)}});
+}
+function pick(o,fly){ sel=o||null; panel(); dirty=true; if(fly&&o){ var k=Math.max(view.k,W<760?22:30); view.k=k; view.x=(W<760?W/2:(W-384)/2)-o.x*k; view.y=(W<760?H*0.32:H/2)-o.y*k } }
+function go(w){ var b={g1:[3,-21,22,-3],g2:[-12,-13,6,4],g3:[3,25,22,42],g4:[-41,-46,31,43]}[w]; var top=W<760?170:120, bot=W<760?H*0.46+10:30, right=W<760?0:384, pad=W<760?10:30, w2=W-right-pad*2, h=H-top-bot;
+  var k=Math.min(w2/(b[2]-b[0]),h/(b[3]-b[1])); view.k=k; view.x=pad+w2/2-(b[0]+b[2])/2*k; view.y=top+h/2-(b[1]+b[3])/2*k; dirty=true }
+function resize(){ if(!cv.clientWidth) return; DPR=Math.min(window.devicePixelRatio||1,2); W=cv.clientWidth; H=cv.clientHeight; cv.width=W*DPR; cv.height=H*DPR; dirty=true; if(DATA) legend() }
+function hexPath(x,y,r){ cx.moveTo(x+CORN[0][0]*r,y+CORN[0][1]*r); for(var i=1;i<6;i++) cx.lineTo(x+CORN[i][0]*r,y+CORN[i][1]*r); cx.closePath() }
+function segs(list,color,w){ cx.beginPath(); for(var i=0;i<list.length;i++){var s=list[i]; cx.moveTo(s[0]*view.k+view.x,s[1]*view.k+view.y); cx.lineTo(s[2]*view.k+view.x,s[3]*view.k+view.y)} cx.strokeStyle=color; cx.lineWidth=w; cx.stroke() }
+function line(p,off){ for(var i=off;i<p.length;i+=2){var X=p[i]*view.k+view.x,Y=p[i+1]*view.k+view.y; if(i===off) cx.moveTo(X,Y); else cx.lineTo(X,Y)} }
+function poly(list,color,w,dash,off,flt){ cx.beginPath(); list.forEach(function(p){ if(flt&&!flt(p)) return; line(p,off) }); cx.setLineDash(dash||[]); cx.strokeStyle=color; cx.lineWidth=w; cx.lineJoin='round'; cx.lineCap='round'; cx.stroke(); cx.setLineDash([]) }
+function label(txt,X,Y,font,fill,boxes){ cx.font=font; var w=cx.measureText(txt).width, bx=X-w/2-3, by=Y-8; for(var i=0;i<boxes.length;i++){var b=boxes[i]; if(bx<b[0]+b[2]&&bx+w+6>b[0]&&by<b[1]+b[3]&&by+16>b[1]) return false} boxes.push([bx,by,w+6,16]); cx.textAlign='center'; cx.textBaseline='middle'; cx.lineWidth=3; cx.strokeStyle='rgba(8,14,22,.9)'; cx.strokeText(txt,X,Y); cx.fillStyle=fill; cx.fillText(txt,X,Y); return true }
+function draw(){ if(!dirty||!DATA) return; dirty=false; var k=view.k, ox=view.x, oy=view.y, r=R*k, i, X, Y, o;
+  cx.setTransform(DPR,0,0,DPR,0,0);
+  var g=cx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0b1826'); g.addColorStop(1,'#10243a'); cx.fillStyle=g; cx.fillRect(0,0,W,H);
+  cx.beginPath(); for(i=0;i<FOG.length;i++){X=FOG[i][0]*k+ox;Y=FOG[i][1]*k+oy; if(X<-r||X>W+r||Y<-r||Y>H+r) continue; hexPath(X,Y,r*0.94)} cx.fillStyle='#1a2c40'; cx.fill();
+  var groups={}; for(i=0;i<HEX.length;i++){o=HEX[i]; X=o.x*k+ox; Y=o.y*k+oy; if(X<-r||X>W+r||Y<-r||Y>H+r) continue; var c=colorOf(o); (groups[c]||(groups[c]=[])).push(X,Y)}
+  for(var c2 in groups){ var a=groups[c2]; cx.beginPath(); for(i=0;i<a.length;i+=2) hexPath(a[i],a[i+1],r*1.02); cx.fillStyle=c2; cx.fill() }
+  if(r>10){ cx.beginPath(); for(i=0;i<HEX.length;i++){o=HEX[i]; X=o.x*k+ox; Y=o.y*k+oy; if(X<-r||X>W+r||Y<-r||Y>H+r) continue; hexPath(X,Y,r)} cx.strokeStyle='rgba(11,24,38,.25)'; cx.lineWidth=1; cx.stroke() }
+  if(k>14) poly(DATA.roads,'rgba(250,240,215,.45)',1,null,1,function(p){return p[0]===0});
+  if(k>7) poly(DATA.roads,'rgba(250,240,215,.6)',k>20?1.6:1,null,1,function(p){return p[0]===1});
+  poly(DATA.roads,'rgba(15,22,32,.75)',k>20?4:2.6,null,1,function(p){return p[0]===2}); poly(DATA.roads,'rgba(255,224,150,.95)',k>20?2.2:1.3,null,1,function(p){return p[0]===2});
+  segs(EDGE.z,'rgba(11,24,38,.5)',1); segs(EDGE.d,'#0b1826',2.6); segs(EDGE.d,'rgba(217,178,95,.85)',1.1); segs(EDGE.c,'rgba(6,14,24,.9)',1.2);
+  poly(DATA.ktm,'rgba(10,14,20,.9)',k>20?4:3,null,0); poly(DATA.ktm,'#cfd6de',k>20?2:1.4,[5,4],0);
+  DATA.lines.forEach(function(l){ cx.beginPath(); line(l.p,0); cx.lineJoin='round'; cx.strokeStyle='rgba(8,14,22,.95)'; cx.lineWidth=k>20?6:4.2; cx.stroke(); cx.strokeStyle=l.c; cx.lineWidth=k>20?3.6:2.4; cx.stroke() });
+  if(sel){ segs(ZE[sel.z],'#0b1826',4); segs(ZE[sel.z],'#ffe9a8',2); cx.beginPath(); hexPath(sel.x*k+ox,sel.y*k+oy,r); cx.strokeStyle='#ffffff'; cx.lineWidth=3; cx.stroke() }
+  if(k>5){ DATA.stations.forEach(function(s){ X=s.x*k+ox; Y=s.y*k+oy; if(X<0||X>W||Y<0||Y>H) return; var sr=s.v!=null?Math.max(2.5,Math.min(9,Math.sqrt(s.v)/14))*(k>14?1:0.75):(k>14?3:2); cx.beginPath(); cx.arc(X,Y,sr,0,7); cx.fillStyle=s.t==='ktm'?'#cfd6de':'#ffffff'; cx.fill(); cx.strokeStyle='#0b1826'; cx.lineWidth=1.4; cx.stroke() }) }
+  var boxes=[], ff=getComputedStyle(document.body).fontFamily;
+  DATA.places.forEach(function(p){ if(p.k!=='air') return; X=p.x*k+ox; Y=p.y*k+oy; if(X<0||X>W||Y<0||Y>H) return; var nm=p.n.indexOf('Antarabangsa Kuala Lumpur')>=0?'KLIA':(p.n.indexOf('Sultan Abdul Aziz')>=0?(lang==='zh'?'梳邦机场':'Subang Airport'):null); if(!nm) return; cx.beginPath(); cx.moveTo(X,Y-7); cx.lineTo(X+7,Y+6); cx.lineTo(X,Y+2); cx.lineTo(X-7,Y+6); cx.closePath(); cx.fillStyle='#fff'; cx.fill(); cx.strokeStyle='#0b1826'; cx.lineWidth=1.5; cx.stroke(); label(nm,X,Y-16,'600 12px '+ff,'#ffe9a8',boxes) });
+  ['city','town','suburb'].forEach(function(kind){ if(kind==='suburb'&&k<16) return; if(kind==='town'&&k<7) return;
+    DATA.places.forEach(function(p){ if(p.k!==kind) return; X=p.x*k+ox; Y=p.y*k+oy; if(X<20||X>W-20||Y<110||Y>H-10) return; label(lang==='zh'&&p.zh?p.zh:p.n,X,Y,(kind==='city'?'600 13px ':kind==='town'?'500 12px ':'400 11px ')+ff,kind==='suburb'?'#c9d4e0':'#f1f4f8',boxes) }) });
+  if(k>26){ DATA.stations.forEach(function(s){ X=s.x*k+ox; Y=s.y*k+oy; if(X<20||X>W-20||Y<110||Y>H-10) return; label(s.n,X,Y-13,'500 10.5px '+ff,'#a8e6d6',boxes) }) }
+}
+function hit0(x,y){ var r=y/(1.5*R), q=x/(S3*R)-r/2, s=-q-r, rq=Math.round(q), rr=Math.round(r), rs=Math.round(s), dq=Math.abs(rq-q), dr=Math.abs(rr-r), ds=Math.abs(rs-s); if(dq>dr&&dq>ds) rq=-rr-rs; else if(dr>ds) rr=-rq-rs; return HMAP.get(rq+','+rr) }
+function hit(px,py){ return hit0((px-view.x)/view.k,(py-view.y)/view.k) }
+function zoomAt(px,py,f){ var k=Math.max(3,Math.min(120,view.k*f)); f=k/view.k; view.x=px-(px-view.x)*f; view.y=py-(py-view.y)*f; view.k=k; dirty=true }
+var ptrs=new Map(), moved=0, pinch=0;
+cv.addEventListener('pointerdown',function(e){ cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]); if(ptrs.size===1) moved=0; if(ptrs.size===2){var a=Array.from(ptrs.values()); pinch=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])} });
+cv.addEventListener('pointermove',function(e){ var p=ptrs.get(e.pointerId);
+  if(!p){ if(e.pointerType==='mouse') hover(e); return }
+  var dx=e.clientX-p[0], dy=e.clientY-p[1]; ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===1){ view.x+=dx; view.y+=dy; moved+=Math.abs(dx)+Math.abs(dy); dirty=true; $('tip').style.display='none' }
+  else if(ptrs.size===2){ var a=Array.from(ptrs.values()), d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]); if(pinch>0) zoomAt((a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2,d/pinch); pinch=d; moved=99 } });
+function up(e){ var had=ptrs.has(e.pointerId); ptrs.delete(e.pointerId); if(had&&ptrs.size===0&&moved<8&&e.type==='pointerup'){ pick(hit(e.clientX,e.clientY),false) } }
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',function(e){ e.preventDefault(); zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015)) },{passive:false});
+cv.addEventListener('pointerleave',function(){ $('tip').style.display='none' });
+function hover(e){ var o=hit(e.clientX,e.clientY), tp=$('tip'); if(!o){tp.style.display='none'; return} var z=Z[o.z], l=L(), v;
+  if(l.type==='cat') v=LU[o.lu][lang==='zh'?1:2]; else if(l.type==='terrain') v=num(o.e)+' m'; else { var x=l.hex?l.hex(o):l.get(z); v=x==null?t('nodata'):l.f(x) }
+  tp.innerHTML='<b>'+esc(zname(z))+'</b> · '+dname(z.d)+'<br>'+l[lang]+' '+v; tp.style.display='block';
+  var x2=e.clientX+14, y2=e.clientY+14; if(x2+tp.offsetWidth>W-8) x2=e.clientX-tp.offsetWidth-10; tp.style.left=x2+'px'; tp.style.top=y2+'px' }
+$('legend').addEventListener('click',function(){ if(L().type==='cat'&&W<760) this.classList.toggle('fold') });
+$('z-in').onclick=function(){zoomAt(W/2,H/2,1.5)}; $('z-out').onclick=function(){zoomAt(W/2,H/2,1/1.5)};
+ROOT.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(b.dataset.go)}});
+$('p-x').onclick=function(){ if(sel) pick(null,false); else $('panel').classList.toggle('min') };
+$('b-lang').onclick=function(){ SITE.setLang(lang==='zh'?'en':'zh') };
+$('b-src').onclick=function(){ sources(); $('modal').classList.add('on') };
+$('m-x').onclick=function(){ $('modal').classList.remove('on') };
+$('modal').addEventListener('click',function(e){ if(e.target===this) this.classList.remove('on') });
+window.addEventListener('keydown',function(e){ if(ROOT.hidden) return; if(e.key==='Escape'){ $('modal').classList.remove('on'); if(sel) pick(null,false) } });
+window.addEventListener('resize',resize);
+function sources(){ var Y=DATA.meta.years, N=DATA.meta.nat, zh=lang==='zh';
+  $('m-title').textContent=t('srcTitle');
+  var rows=[
+   [zh?'范围与县界':'Extent and districts','DOSM data-open (GitHub)','–'],
+   [zh?'选区边界（12 国会 + 41 州选区）':'Constituency boundaries (12 parliamentary + 41 state)','DOSM data-open (GitHub)','–'],
+   [zh?'选区人口、非公民占比':'Constituency population, non-citizens','DOSM · population_parlimen / population_dun',Y.pop],
+   [zh?'收入、支出、贫困、基尼':'Income, spending, poverty, Gini','DOSM · hh_*_parlimen / hh_*_dun',Y.inc],
+   [zh?'失业率':'Unemployment','DOSM · lfs_parlimen / lfs_dun',Y.lfs],
+   [zh?'100 米人口分布':'100 m population surface','WorldPop (UN-adjusted, constrained)',Y.wp],
+   [zh?'地表覆盖（建成区、树木）':'Land cover (built-up, trees)','ESA WorldCover 10 m v200','2021'],
+   [zh?'用地功能、设施、道路、KTM 轨道、地名':'Land use, places, roads, KTM track, place names','OpenStreetMap contributors (ODbL)','2026-11'],
+   [zh?'Rapid 轨道线路、站点、巴士站':'Rapid rail lines, stations, bus stops','Prasarana GTFS (data.gov.my)','2026'],
+   [zh?'Rapid 轨道站点客流':'Rapid rail station ridership','Prasarana, MOT · rapidrail daily OD','2026'],
+   [zh?'KTM 站点':'KTM stations','KTMB GTFS (data.gov.my)','2026'],
+   [zh?'海拔':'Elevation','Mapzen Terrain Tiles on AWS (z11)','–'],
+   [zh?'县级房价、罪案、师生比':'District house prices, crime, pupils per teacher','NAPIC · PDRM · MOE',N.house+' / '+N.crime+' / '+N.edu]];
+  var h='<table><tr><th>'+(zh?'内容':'Layer')+'</th><th>'+(zh?'来源':'Source')+'</th><th>'+(zh?'年份':'Year')+'</th></tr>'+rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td></tr>'}).join('')+'</table>';
+  var notes=zh?[
+   '范围：吉隆坡、布城，加雪兰莪的 Petaling、Gombak、Ulu Langat、Klang、Sepang 五个县，约 3,430 平方公里。网格是尖顶六边形，外接圆半径 500 米（对边约 870 米，每格 0.65 平方公里）。',
+   '每格人口是估算值：用 WorldPop 2020 年的 100 米人口分布决定“人住在哪”，再把每个选区的总数调整到 DOSM '+Y.pop+' 年的官方人口。所以选区合计是官方数字，格子之间的分配是模型结果。',
+   '收入、贫困、失业等指标的最小官方单位是选区：吉隆坡和布城用国会选区，雪兰莪用州选区。同一选区内所有格子颜色相同。有 5 个选区只有一部分落在本图范围内，面板里会注明。',
+   '用地由两层合成：OpenStreetMap 标注了住宅、商业、工业、机场的地方用 OSM；其余用 ESA WorldCover 卫星分类。卫星把油棕等种植园也判成树木，所以“林地与种植园”合在一起；“建成区（功能未标注）”表示卫星看到建筑但 OSM 没有标功能。',
+   '设施数来自 OpenStreetMap，是志愿者标注的，市中心标得密、外围标得稀，适合看相对分布，不是工商登记数。',
+   '轨道客流是 Rapid KL 各站 2026 年（截至 11 月 26 日，共 '+DATA.meta.rideDays+' 天）的日均进站人次。KTM 站点和 BRT Sunway 线没有分站客流。新开的 Shah Alam 线部分站点还没有数据。',
+   '房价、罪案率、师生比只有县级数字，沿用全马版的口径；这一版还没有做到格子级的房价。',
+   '已知缺口：没有就业岗位分布、没有私立与国际学校、没有格子级房价和租金。'
+  ]:[
+   'Extent: Kuala Lumpur and Putrajaya plus five Selangor districts (Petaling, Gombak, Ulu Langat, Klang, Sepang), about 3,430 km². The grid is pointy-top hexagons with a 500 m circumradius (about 870 m across, 0.65 km² each).',
+   'Residents per hex are an estimate: the WorldPop 2020 100 m surface decides where people live, then each constituency is scaled to its official DOSM '+Y.pop+' population. Constituency totals are official; the split between hexes is modelled.',
+   'Income, poverty and unemployment are published no finer than constituency: parliamentary seats in Kuala Lumpur and Putrajaya, state seats in Selangor. Every hex in a seat shares one colour. Five seats lie only partly inside the map, and the panel says so.',
+   'Land use combines two layers: where OpenStreetMap tags residential, commercial, industrial or airport land that is used; elsewhere ESA WorldCover satellite classes apply. The satellite reads oil palm and other plantations as trees, hence one class for both; built-up with use not mapped means buildings are visible but OSM has no use tag.',
+   'Place counts come from OpenStreetMap volunteers. Coverage is dense in the centre and thin at the edges, so read them as relative patterns, not business registrations.',
+   'Rail ridership is mean daily entries per Rapid KL station in 2026 (to 26 November, '+DATA.meta.rideDays+' days). KTM stations and the BRT Sunway line have no station-level counts, and some stations on the new Shah Alam line have none yet.',
+   'House prices, crime and pupils per teacher exist only by district and follow the national map; hex-level house prices are not in this version.',
+   'Known gaps: no job locations, no private or international schools, no hex-level house prices or rents.'];
+  h+='<ul>'+notes.map(function(n){return '<li>'+n+'</li>'}).join('')+'</ul>'; $('m-body').innerHTML=h;
+}
+function loop(){ draw(); requestAnimationFrame(loop) }
+fetch('data-kl.json').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json() }).then(function(d){ init(d); loop() }).catch(function(e){ $('load').textContent='Map data failed to load ('+e.message+'). Reload the page to try again.' });
+
+  return {show:function(){ if(DATA){ if(lang!==SITE.lang){lang=SITE.lang; build()} resize(); dirty=true } }, lang:function(l){ lang=l; if(DATA){ build(); dirty=true } }};
+};
+document.addEventListener('click',function(e){ var b=e.target.closest('[data-nav]'); if(!b) return; var k=b.dataset.nav; location.hash=k==='home'?'':k; if(k==='home'){ try{history.replaceState(null,'',location.pathname+location.search)}catch(_){} } SITE.route() });
+document.getElementById('h-lang').onclick=function(){ SITE.setLang(SITE.lang==='zh'?'en':'zh') };
+window.addEventListener('hashchange',SITE.route); SITE.home(); SITE.route();
+</script>
+</body>
+</html>
